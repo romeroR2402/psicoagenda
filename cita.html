@@ -190,7 +190,7 @@ document.addEventListener('click', async e => {
 async function moveModal() {
   PA.openModal('<h3>Cambiar de horario</h3><p class="sub">Cargando horarios libres…</p>');
   const from = new Date().toLocaleDateString('en-CA', { timeZone: A.timezone });
-  const { data, error } = await sb.rpc('available_slots', { p_psych: A.psych_id, p_from: from, p_days: 28 });
+  const { data, error } = await sb.rpc('reschedule_slots', { p_token: token, p_from: from, p_days: 28 });
   RS.slots = error ? [] : data.filter(r => r.location_id === A.location_id || r.location_id === null).map(r => r.starts_at).filter(s => s !== A.starts_at);
   RS.day = RS.slots.length ? PA.dayKey(RS.slots[0], A.timezone) : null; RS.slot = null;
   moveBody();

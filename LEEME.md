@@ -229,3 +229,11 @@ y en el menú de la cuenta del especialista.
 - `profiles.price_hidden` + `profiles.price_note`: no mostrar precios; en su lugar se ve la leyenda (por defecto "Precio a consultar con el especialista").
 - Se editan en Mi perfil → "Precio por sesión". Los muestran el buscador, el mapa, el perfil y el link de cita del paciente
   (`get_appointment` devuelve el precio de la modalidad de esa cita, o la leyenda). Funciones comunes: `PA.priceLabel/priceShort/priceOf`.
+
+## Agenda privada (solo por invitación)
+- Cada ubicación (consultorio o en línea) tiene el interruptor **"Agenda privada"** (`locations.is_private`). Sus horarios no salen en el
+  buscador ni en el perfil, ni se pueden apartar, salvo con el **link de invitación** del especialista (`perfil.html?p=slug&inv=CLAVE`).
+- La clave está en `booking_keys` (solo la ve su dueño, con `my_booking_key()`; "Cambiar link" la regenera y el anterior deja de servir).
+- El link se copia en **Ubicaciones** y se manda por WhatsApp desde la ficha del paciente ("Enviar link para agendar").
+- Si todas sus ubicaciones son privadas, el perfil dice "Agenda solo por invitación" con botón de WhatsApp.
+- Quien ya tiene cita puede reagendar a cualquier horario de su especialista (`reschedule_slots` con el token de su cita).

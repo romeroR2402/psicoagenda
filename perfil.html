@@ -22,6 +22,8 @@
 .page{padding-block:28px 56px}
 .layout{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:24px;align-items:start}
 .sticky{position:sticky;top:84px}
+.inv-box{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:10px;background:var(--bg)}
+.inv-box b{color:var(--ink)}
 .head{display:flex;gap:18px;align-items:center}
 .head h1{font-size:clamp(24px,3.4vw,32px)}
 .price{font-family:var(--f-display);font-size:22px;font-weight:700}
@@ -97,6 +99,8 @@ const root = document.getElementById('root');
 const QP = new URLSearchParams(location.search), SITE = QP.get('sitio') || '', slug = QP.get('p') || SITE;
 if (!SITE) { try { sessionStorage.removeItem('mc_sitio'); } catch (e) {} } else PA.siteSlug();
 const SQ = PA.siteQS(SITE);
+// Link de invitación (?inv=...): deja ver los horarios de las ubicaciones con agenda privada. Se recuerda en esta pestaña.
+const INV = (() => { const k = QP.get('inv'); try { if (k) sessionStorage.setItem('mc_inv_' + slug, k); return k || sessionStorage.getItem('mc_inv_' + slug) || null; } catch (e) { return k; } })();
 let P = null, slots = [], byDay = {}, B = { loc: null, day: null, slot: null }, RV = null, rvAll = false;
 const STAR = n => `<svg viewBox="0 0 24 24" width="${n}" height="${n}" fill="currentColor" aria-hidden="true"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg>`;
 const starsI = (r, n = 16) => `<span class="stars-i" aria-label="${r} de 5">${[1, 2, 3, 4, 5].map(i => `<span class="${i <= Math.round(r) ? '' : 'off'}">${STAR(n)}</span>`).join('')}</span>`;
@@ -109,7 +113,7 @@ function fail(msg) { root.innerHTML = `${SITE ? '' : '<a class="back" href="inde
 let MODS = null;
 async function load() {
   if (!sb) return fail('No se pudo cargar la conexión.');
-  const { data, error } = await sb.from('profiles').select('id,is_demo,full_name,slug,specialty,specialties,services,credentials,title,license,license_verified,cancel_policy,cancel_hours,bio,topics,price,price_online,price_hidden,price_note,session_minutes,timezone,photo_url,whatsapp,languages,locations(id,kind,name,address,city,lat,lng,maps_url),schedules(weekday,start_time,end_time,location_id)')
+  const { data, error } = await sb.from('profiles').select('id,is_demo,full_name,slug,specialty,specialties,services,credentials,title,license,license_verified,cancel_policy,cancel_hours,bio,topics,price,price_online,price_hidden,price_note,session_minutes,timezone,photo_url,whatsapp,languages,locations(id,kind,name,is_private,address,city,lat,lng,maps_url),schedules(weekday,start_time,end_time,location_id)')
     .eq('slug', slug).eq('is_listed', true).eq('is_active', true).maybeSingle();
   if (error || !data) return fail('Puede que el link esté mal escrito o que el especialista ya no esté disponible.');
   // La página propia (?sitio=) es parte del plan: sin el módulo se muestra el perfil normal
@@ -125,7 +129,7 @@ async function load() {
 
 async function loadSlots() {
   const from = new Date().toLocaleDateString('en-CA', { timeZone: P.timezone });
-  const { data, error } = await sb.rpc('available_slots', { p_psych: P.id, p_from: from, p_days: 28 });
+  const { data, error } = await sb.rpc('available_slots', { p_psych: P.id, p_from: from, p_days: 28, p_key: INV });
   slots = error ? [] : data.map(r => ({ s: r.starts_at, loc: r.location_id }));
   const want = new URLSearchParams(location.search).get('slot'), hit = slots.find(x => x.s === want);
   if (hit && !B.slot) {
@@ -141,7 +145,7 @@ async function loadSlots() {
 // Ubicaciones con horarios libres; los horarios sin ubicación asignada valen para todas.
 function placeOptions() {
   const first = l => (slots.find(x => x.loc === l.id || x.loc === null) || {}).s || '9';
-  return (P.locations || []).filter(l => slots.some(x => x.loc === l.id || x.loc === null)).sort((a, b) => first(a).localeCompare(first(b)));
+  return (P.locations || []).filter(l => (!l.is_private || INV) && slots.some(x => x.loc === l.id || x.loc === null)).sort((a, b) => first(a).localeCompare(first(b)));
 }
 function regroup() {
   byDay = {};
@@ -221,6 +225,15 @@ function renderBooking(err = '') {
   const el = document.getElementById('booking'); if (!el) return;
   const opts = placeOptions(), cur = locOf(B.loc);
   if (!(P.locations || []).length) { el.innerHTML = `<h2>Agenda tu cita</h2><p class="muted">Este especialista todavía no configura dónde atiende. Vuelve pronto.</p>`; return; }
+  // Agenda solo por invitación: sin link no hay horarios que mostrar
+  const privOnly = !INV && !opts.length && (P.locations || []).some(l => l.is_private);
+  if (privOnly) {
+    const first = P.full_name.split(' ')[0];
+    el.innerHTML = `<h2>Agenda tu cita</h2><div class="inv-box"><span class="ic-box">${ic('lock', 18)}</span><div><b>Agenda solo por invitación</b>
+      <p class="muted small" style="margin:4px 0 0">${esc(first)} agenda con pacientes invitados. Escríbele para pedir tu link y ver sus horarios.</p></div></div>
+      ${P.whatsapp ? `<a class="btn pri" style="margin-top:12px" href="${esc(PA.waLink(P.whatsapp, `Hola ${first}, me gustaría agendar una cita contigo.`))}" target="_blank" rel="noopener">${ic('phone', 16)} Pedir cita por WhatsApp</a>` : ''}`;
+    return;
+  }
   const nextOf = l => { const x = slots.find(y => y.loc === l.id || y.loc === null); return x ? new Date(x.s).toLocaleDateString('es-MX', { timeZone: P.timezone, day: 'numeric', month: 'short' }).replace('.', '') : ''; };
   const days = Object.keys(byDay);
   const keep = { n: val('bk-name'), ph: val('bk-phone'), em: val('bk-email'), no: val('bk-note'), ok: document.getElementById('bk-ok')?.checked };
@@ -285,7 +298,7 @@ document.addEventListener('submit', async e => {
   if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return err.textContent = 'El correo no es válido.';
   btn.disabled = true; btn.textContent = 'Apartando tu horario…';
   const { data, error } = await sb.rpc('book_appointment', { p_psych: P.id, p_starts_at: B.slot, p_mode: locOf(B.loc)?.kind || 'en_linea', p_location: B.loc,
-    p_name: name, p_phone: phone, p_email: email || null, p_note: val('bk-note') || null });
+    p_name: name, p_phone: phone, p_email: email || null, p_note: val('bk-note') || null, p_key: INV });
   if (!error && data.ok) { location.href = 'cita.html?t=' + data.token + '&nueva=1' + SQ; return; }
   const code = error ? 'network' : data.error;
   const MSG = { slot_taken: 'Alguien acaba de apartar ese horario. Elige otro.', too_many: 'Ya tienes 3 citas pendientes con este especialista.', location: 'Elige un consultorio.',

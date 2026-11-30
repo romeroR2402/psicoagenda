@@ -105,6 +105,7 @@
 .alert-c .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.alert-x{border:0;background:none;color:var(--muted);font-size:22px;line-height:1;cursor:pointer;padding:0 2px}
 .alert-inv{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:16px;border-left:4px solid var(--accent)}.alert-inv b{display:block}.alert-inv small{color:var(--muted)}
 @media (max-width:900px){.alerts{top:auto;bottom:84px;right:12px;left:12px;width:auto}}
+.inv-card{margin-bottom:16px;border-left:4px solid #f5a623}
 .tour-shade{position:fixed;z-index:70;border-radius:12px;box-shadow:0 0 0 9999px rgba(11,53,88,.55),0 0 0 3px var(--accent);pointer-events:none;transition:all .25s ease}
 .tour-shade.full{inset:0;border-radius:0;box-shadow:none;background:rgba(11,53,88,.55)}
 .tour-card{position:fixed;z-index:71;width:min(340px,calc(100vw - 24px));background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;box-shadow:var(--shadow-l);animation:up .2s ease-out}
@@ -306,7 +307,7 @@ async function loadAll() {
       sb.from('professional_settings').select('*').eq('user_id', uid).maybeSingle(),
       sb.from('reviews').select('*, appointments(patient_name, starts_at, mode)').eq('psychologist_id', uid).order('created_at', { ascending: false }),
     ]);
-    S.locations = l.data || []; S.schedules = s.data || []; S.timeOff = t.data || []; S.appts = a.data || []; apptChanges(S.appts); startLive(); setTimeout(soonCheck, 1500);
+    S.locations = l.data || []; S.schedules = s.data || []; S.timeOff = t.data || []; S.appts = a.data || []; apptChanges(S.appts); startLive(); invKey(); setTimeout(soonCheck, 1500);
     S.clients = c.data || []; S.surveys = sv.data || []; S.links = lk.data || []; S.notes = nt.data || [];
     S.events = ev.data || []; S.attendees = at.data || []; S.psettings = ps.data || null; S.reviews = rv.data || [];
     S.week = null;
@@ -477,6 +478,26 @@ function alertsModal() {
       <div class="acts">${perm === 'default' ? '<button class="btn pri" data-a="alPerm">Activar notificaciones</button>' : ''}<button class="btn neu" data-a="alTest">Probar aviso</button><button class="btn sec" data-a="alSave">Guardar</button></div>
       <p class="muted small" style="margin:0">Para recibir también un WhatsApp, actívalo en Mi perfil, en "Alertas por WhatsApp".</p></div>`);
 }
+
+/* ---------- agenda privada: link de invitación ---------- */
+async function invKey(regen = false) {
+  if (S.invKey && !regen) return S.invKey;
+  const { data, error } = await sb.rpc('my_booking_key', { p_regen: !!regen });
+  if (error) { toast('No se pudo obtener tu link de invitación.'); return null; }
+  S.invKey = data; return data;
+}
+const invUrl = () => S.invKey ? pageUrl('perfil.html?p=' + encodeURIComponent(S.profile.slug) + '&inv=' + S.invKey) : '';
+function invCard() {
+  const priv = S.locations.filter(l => l.is_private);
+  if (!S.invKey) setTimeout(() => invKey().then(k => { if (k && S.view === 'ubicaciones') render(); }), 0);
+  return `<section class="card inv-card"><div class="who"><span class="ic-box">${ic('lock', 18)}</span><div style="flex:1;min-width:0"><b>Tu link de invitación</b>
+    <small>${priv.length ? `Con este link tus pacientes ven también los horarios privados (${priv.map(l => esc(l.name)).join(', ')}). Sin él, solo ven tu agenda pública.`
+      : 'Marca una ubicación como "Agenda privada" para que sus horarios solo los vea quien tenga este link.'}</small></div></div>
+    <div class="lnk" style="margin-top:12px"><div style="min-width:0"><div class="mono" id="inv-l">${S.invKey ? esc(invUrl()) : 'Cargando…'}</div></div>
+      <div class="acts"><button class="btn neu sm" data-a="copy" data-u="${esc(invUrl())}" data-el="inv-l" ${S.invKey ? '' : 'disabled'}>Copiar</button>
+        <button class="btn neu sm" data-a="invRegen" data-confirm="Toca otra vez: el link anterior dejará de funcionar">Cambiar link</button></div></div></section>`;
+}
+const invMsg = name => `Hola ${name.split(' ')[0]}, soy ${S.profile.full_name}. Aquí puedes ver mis horarios y agendar tu cita: ${invUrl()}`;
 
 /* ---------- paquetes: sección fuera del plan y "Mi plan" ---------- */
 const askAdmin = () => S.contact ? 'Para cambiar de plan, contacta al administrador: ' + esc(S.contact) : 'Para cambiar de plan, contacta al administrador.';
@@ -1111,7 +1132,8 @@ async function addOff(btn) {
 /* Ubicaciones */
 V.ubicaciones = () => `<div class="title-row"><h1>Ubicaciones</h1><button class="btn pri" data-a="locForm">+ Agregar ubicación</button></div>
   <p class="muted" style="margin-top:-8px">Agrega tus consultorios. Si das terapia por videollamada, agrega también una ubicación “En línea”.</p>
-  <div class="grid">${S.locations.map(l => `<article class="card"><div class="who"><span class="ic-box">${ic(l.kind === 'en_linea' ? 'video' : 'pin')}</span><div><b>${esc(l.name)}</b><small>${l.kind === 'en_linea' ? 'En línea' : esc([l.address, l.city].filter(Boolean).join(', '))}</small>${l.kind === 'presencial' ? `<small><a href="${esc(PA.gmaps(l))}" target="_blank" rel="noopener">Ver en Google Maps</a></small><small style="color:${l.lat != null ? 'var(--ok)' : 'var(--warn)'}">${l.lat != null ? 'Ubicada en el mapa' : 'No encontramos la dirección: edítala y toca el mapa para ubicarla'}</small>` : ''}</div></div>
+  ${invCard()}
+  <div class="grid">${S.locations.map(l => `<article class="card"><div class="who"><span class="ic-box">${ic(l.kind === 'en_linea' ? 'video' : 'pin')}</span><div><b>${esc(l.name)}</b>${l.is_private ? ` <span class="pill p-warn" style="margin-left:4px">${ic('lock', 11)} Agenda privada</span>` : ''}<small>${l.kind === 'en_linea' ? 'En línea' : esc([l.address, l.city].filter(Boolean).join(', '))}</small>${l.kind === 'presencial' ? `<small><a href="${esc(PA.gmaps(l))}" target="_blank" rel="noopener">Ver en Google Maps</a></small><small style="color:${l.lat != null ? 'var(--ok)' : 'var(--warn)'}">${l.lat != null ? 'Ubicada en el mapa' : 'No encontramos la dirección: edítala y toca el mapa para ubicarla'}</small>` : ''}</div></div>
     <div class="small" style="margin-top:10px">${locHours(l.id) ? `${ic('clock', 13)} ${locHours(l.id)}` : '<span class="muted">Sin horario asignado. Asígnalo en <a href="#horario">Horario</a>.</span>'}</div>
     <div class="acts" style="margin-top:12px"><button class="btn neu sm" data-a="locForm" data-id="${l.id}">Editar</button><button class="btn danger sm" data-a="delLoc" data-id="${l.id}" data-confirm="Toca otra vez: también se borran sus horarios">Eliminar</button></div></article>`).join('') || '<div class="empty">Todavía no agregas ubicaciones.</div>'}</div>`;
 
@@ -1125,6 +1147,7 @@ function locForm(id) {
   openModal(`<h3>${l.id ? 'Editar ubicación' : 'Nueva ubicación'}</h3><p class="sub">Así la verán tus pacientes al agendar.</p><div class="form">
     <label class="field"><span>Tipo</span><select id="lc-kind"><option value="presencial" ${l.kind === 'presencial' ? 'selected' : ''}>Consultorio presencial</option><option value="en_linea" ${l.kind === 'en_linea' ? 'selected' : ''}>En línea (videollamada)</option></select></label>
     <label class="field"><span>Nombre</span><input id="lc-name" value="${esc(l.name || '')}" placeholder="Ej. Consultorio Roma Norte"></label>
+    <label class="check"><input type="checkbox" id="lc-private" ${l.is_private ? 'checked' : ''}> Agenda privada: sus horarios solo los ven los pacientes a quienes mandes tu link de invitación</label>
     <label class="field"><span>Dirección</span><input id="lc-addr" value="${esc(l.address || '')}" placeholder="Calle, número, colonia"></label>
     <label class="field"><span>Ciudad</span><input id="lc-city" value="${esc(l.city || '')}" placeholder="Ej. Ciudad de México"></label>
     <div class="row2" id="lc-zone" ${l.kind === 'en_linea' ? 'hidden' : ''}><label class="field"><span>Estado</span><input id="lc-state" value="${esc(l.state || '')}" placeholder="Se llena al ubicarlo en el mapa"></label>
@@ -1203,7 +1226,8 @@ async function geocode(btn) {
 async function saveLoc(id, btn) {
   const kind = val('lc-kind'), row = { kind, name: val('lc-name'), address: kind === 'presencial' ? val('lc-addr') || null : null, city: kind === 'presencial' ? val('lc-city') || null : null,
     lat: kind === 'presencial' ? LM.lat : null, lng: kind === 'presencial' ? LM.lng : null,
-    state: kind === 'presencial' ? val('lc-state') || null : null, district: kind === 'presencial' ? val('lc-district') || null : null };
+    state: kind === 'presencial' ? val('lc-state') || null : null, district: kind === 'presencial' ? val('lc-district') || null : null,
+    is_private: document.getElementById('lc-private').checked };
   const gm = kind === 'presencial' ? val('lc-gmaps') : '';
   if (gm && !PA.MAPS_RE.test(gm)) return setErr('lc-err', 'El enlace de Google Maps no es válido.');
   row.maps_url = gm || null;
@@ -1324,6 +1348,7 @@ V.paciente = () => {
       <small>${[age != null ? age + ' años' : '', c.sex ? { mujer: 'Mujer', hombre: 'Hombre', otro: 'Otro' }[c.sex] : '', c.occupation].filter(Boolean).map(esc).join(' · ') || 'Completa sus datos generales'}</small>
       <div class="tags" style="margin-top:8px"><span class="pill ${CSTATUS[c.status || 'activo'][1]}">${CSTATUS[c.status || 'activo'][0]}</span>${c.source ? `<span class="tag">${SOURCE_SHORT[c.source]}${c.source_detail ? ' · ' + esc(c.source_detail) : ''}</span>` : ''}</div></div></div>
       <div class="acts"><a class="btn sec sm" href="${esc(waLink(c.phone, `Hola ${c.full_name.split(' ')[0]}, te escribe ${S.profile.full_name}.`))}" target="_blank" rel="noopener">${ic('phone', 14)} WhatsApp</a>
+        <button class="btn neu sm" data-a="invSend" data-id="${c.id}">${ic('lock', 14)} Enviar link para agendar</button>
         ${hasMod('encuestas') && S.surveys.length ? `<button class="btn neu sm" data-a="sendTo" data-id="${c.id}">${ic('form', 14)} Enviar encuesta</button>` : ''}</div></section>
     <div class="seg" role="tablist" style="margin:16px 0">${TABS.map(([k, t]) => `<button data-a="pTab" data-t="${k}" aria-pressed="${S.pTab === k}">${t}</button>`).join('')}</div>
     ${{ datos: patDatos, encuestas: patEncuestas, citas: patCitas }[S.pTab](c)}`;
@@ -1783,6 +1808,12 @@ document.addEventListener('click', async e => {
     case 'saveProfile': saveProfile(el); break;
     case 'manualForm': manualForm(); break;
     case 'planModal': closeModal(); planModal(); break;
+    case 'invRegen': { if (!d.armed) { el.dataset.armed = 1; el.textContent = d.confirm; return; } await invKey(true); render(); toast('Listo: tu link de invitación cambió. El anterior ya no funciona.'); break; }
+    case 'invSend': {
+      const c = S.clients.find(x => x.id === d.id); if (!c) break;
+      if (!S.invKey) { invKey(); toast('Preparando tu link… toca de nuevo.'); break; }
+      window.open(waLink(c.phone, invMsg(c.full_name)), '_blank', 'noopener'); break;
+    }
     case 'alertsModal': alertsModal(); break;
     case 'alPerm': { audio(); const r = await Notification.requestPermission(); if (r === 'granted') { setPrefs({ asked: 1 }); sysNotify('Notificaciones activadas', 'Así te avisaremos de tus citas.', 'perm'); } closeModal(); alertsModal(); render(); break; }
     case 'alTest': audio(); notifyAlert('soon', 'Así se ve un aviso', 'Tu sesión con un paciente empieza en 10 min · 10:00 · Consultorio', ''); break;

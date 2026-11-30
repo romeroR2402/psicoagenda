@@ -86,7 +86,10 @@ la base de datos (RLS, permisos por columna y funciones).
    `get_appointment`, `cancel_appointment`, `reschedule_appointment`, `report_payment`, `receipt_upload_ok`,
    `submit_review`, `public_reviews`, `public_ratings`, `get_event`, `event_register`, `event_rsvp`, `public_events`,
    `public_upcoming_events`, `open_survey`, `submit_survey`, `open_public_survey`, `submit_public_survey`,
-   `public_privacy`, `is_admin`, `has_access`, `is_public_profile`, `has_module`, `public_modules` (solo dicen qué módulos tiene un plan). Cada función `SECURITY DEFINER` nueva debe:
+   `public_privacy`, `is_admin`, `has_access`, `is_public_profile`, `has_module`, `public_modules` (solo dicen qué módulos tiene un plan).
+   `reschedule_slots` (solo con el token de una cita). `available_slots`/`book_appointment` reciben `p_key` (link de invitación):
+   sin clave válida no devuelven ni aceptan horarios de ubicaciones con `is_private`. `slots_all` y `booking_key_ok` son internas
+   (sin permiso para `anon`/`authenticated`); `booking_keys` solo la lee su dueño, y la RLS de `schedules` oculta los horarios privados. Cada función `SECURITY DEFINER` nueva debe:
    `set search_path = ''`, validar entradas, filtrar por token o `auth.uid()`, y devolver solo lo necesario.
    Las que no son para pacientes: `revoke execute ... from public, anon`.
 6. **Storage**: `select * from storage.buckets` y las políticas de `storage.objects`. Ningún bucket con datos de
