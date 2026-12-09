@@ -321,11 +321,12 @@ let lastLoad = 0;
 async function refresh() {
   if (!S.user || !S.profile || document.hidden || TOUR.on || document.getElementById('modal')?.hidden === false) return;
   if (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
-  if (['horario', 'perfil', 'paciente'].includes(S.view) || Date.now() - lastLoad < 30000) return;
+  if (['horario', 'perfil', 'paciente'].includes(S.view) || Date.now() - lastLoad < 120000) return;
   lastLoad = Date.now(); await loadAll();
 }
 document.addEventListener('visibilitychange', refresh);
-setInterval(refresh, 60000);
+// Recarga completa cada 10 minutos o al volver a la pestaña; las citas llegan en vivo (Realtime) y se revisan solas cada 2 minutos.
+setInterval(refresh, 600000);
 
 window.addEventListener('hashchange', () => { const h = location.hash.slice(1);
   if (S.weekDirty && S.view === 'horario' && h !== 'horario') {
@@ -464,7 +465,7 @@ async function syncAppts() {
     if (!typing && document.getElementById('modal')?.hidden !== false && !TOUR.on && ['inicio', 'citas', 'calendario'].includes(S.view)) render();
   } finally { syncing = false; }
 }
-setInterval(() => { if (!document.hidden) syncAppts(); }, 45000);
+setInterval(() => { if (!document.hidden) syncAppts(); }, 120000);
 function alertsModal() {
   const p = aPrefs(), perm = 'Notification' in window ? Notification.permission : 'unsupported';
   openModal(`<h3>Alertas y sonido</h3><p class="sub">Con tu panel abierto (en el navegador o en la app instalada) te avisamos con sonido cuando te agendan, cuando un paciente sube su comprobante o cancela, y antes de cada sesión.</p>
