@@ -231,6 +231,8 @@ y en el menú de la cuenta del especialista.
   (`get_appointment` devuelve el precio de la modalidad de esa cita, o la leyenda). Funciones comunes: `PA.priceLabel/priceShort/priceOf`.
 
 ## Agenda privada (solo por invitación)
+- **Interruptor general** en Horario: "Tu agenda está visible / oculta" (`profiles.agenda_hidden`). Oculta TODOS los horarios
+  (buscador, perfil y consulta directa a la base); solo agendan quienes tengan el link de invitación. El perfil sigue publicado.
 - Cada ubicación (consultorio o en línea) tiene el interruptor **"Agenda privada"** (`locations.is_private`). Sus horarios no salen en el
   buscador ni en el perfil, ni se pueden apartar, salvo con el **link de invitación** del especialista (`perfil.html?p=slug&inv=CLAVE`).
 - La clave está en `booking_keys` (solo la ve su dueño, con `my_booking_key()`; "Cambiar link" la regenera y el anterior deja de servir).

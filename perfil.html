@@ -113,7 +113,7 @@ function fail(msg) { root.innerHTML = `${SITE ? '' : '<a class="back" href="inde
 let MODS = null;
 async function load() {
   if (!sb) return fail('No se pudo cargar la conexión.');
-  const { data, error } = await sb.from('profiles').select('id,is_demo,full_name,slug,specialty,specialties,services,credentials,title,license,license_verified,cancel_policy,cancel_hours,bio,topics,price,price_online,price_hidden,price_note,session_minutes,timezone,photo_url,whatsapp,languages,locations(id,kind,name,is_private,address,city,lat,lng,maps_url),schedules(weekday,start_time,end_time,location_id)')
+  const { data, error } = await sb.from('profiles').select('id,is_demo,agenda_hidden,full_name,slug,specialty,specialties,services,credentials,title,license,license_verified,cancel_policy,cancel_hours,bio,topics,price,price_online,price_hidden,price_note,session_minutes,timezone,photo_url,whatsapp,languages,locations(id,kind,name,is_private,address,city,lat,lng,maps_url),schedules(weekday,start_time,end_time,location_id)')
     .eq('slug', slug).eq('is_listed', true).eq('is_active', true).maybeSingle();
   if (error || !data) return fail('Puede que el link esté mal escrito o que el especialista ya no esté disponible.');
   // La página propia (?sitio=) es parte del plan: sin el módulo se muestra el perfil normal
@@ -226,7 +226,7 @@ function renderBooking(err = '') {
   const opts = placeOptions(), cur = locOf(B.loc);
   if (!(P.locations || []).length) { el.innerHTML = `<h2>Agenda tu cita</h2><p class="muted">Este especialista todavía no configura dónde atiende. Vuelve pronto.</p>`; return; }
   // Agenda solo por invitación: sin link no hay horarios que mostrar
-  const privOnly = !INV && !opts.length && (P.locations || []).some(l => l.is_private);
+  const privOnly = !INV && !opts.length && (P.agenda_hidden || (P.locations || []).some(l => l.is_private));
   if (privOnly) {
     const first = P.full_name.split(' ')[0];
     el.innerHTML = `<h2>Agenda tu cita</h2><div class="inv-box"><span class="ic-box">${ic('lock', 18)}</span><div><b>Agenda solo por invitación</b>

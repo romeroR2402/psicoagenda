@@ -105,6 +105,12 @@
 .alert-c .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.alert-x{border:0;background:none;color:var(--muted);font-size:22px;line-height:1;cursor:pointer;padding:0 2px}
 .alert-inv{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:16px;border-left:4px solid var(--accent)}.alert-inv b{display:block}.alert-inv small{color:var(--muted)}
 @media (max-width:900px){.alerts{top:auto;bottom:84px;right:12px;left:12px;width:auto}}
+.agenda-sw{border-left:4px solid var(--ok,#0a7a52)}.agenda-sw.off{border-left-color:#f5a623}.agenda-sw b{display:block}.agenda-sw small{color:var(--muted)}
+.switch{position:relative;width:52px;height:30px;flex:none;cursor:pointer}.switch input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.switch span{position:absolute;inset:0;border-radius:999px;background:var(--line);transition:background .2s}
+.switch span::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .2s}
+.switch input:checked+span{background:var(--accent)}.switch input:checked+span::after{transform:translateX(22px)}
+.switch input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
 .inv-card{margin-bottom:16px;border-left:4px solid #f5a623}
 .tour-shade{position:fixed;z-index:70;border-radius:12px;box-shadow:0 0 0 9999px rgba(11,53,88,.55),0 0 0 3px var(--accent);pointer-events:none;transition:all .25s ease}
 .tour-shade.full{inset:0;border-radius:0;box-shadow:none;background:rgba(11,53,88,.55)}
@@ -277,7 +283,7 @@ else sb.auth.onAuthStateChange((ev, session) => {
 });
 
 // Columnas públicas del perfil. Los datos privados (cuenta para cobrar, avisos por correo) se piden aparte con my_private_profile.
-const PCOLS = 'id,full_name,slug,specialty,title,license,bio,topics,price,price_online,price_hidden,price_note,session_minutes,slot_minutes,min_notice_hours,timezone,is_listed,is_active,created_at,whatsapp,photo_url,gender,languages,license_verified,cancel_policy,cancel_hours,specialties,services,credentials,is_demo';
+const PCOLS = 'id,agenda_hidden,full_name,slug,specialty,title,license,bio,topics,price,price_online,price_hidden,price_note,session_minutes,slot_minutes,min_notice_hours,timezone,is_listed,is_active,created_at,whatsapp,photo_url,gender,languages,license_verified,cancel_policy,cancel_hours,specialties,services,credentials,is_demo';
 async function withPrivate(p) {
   if (!p) return p;
   const { data } = await sb.rpc('my_private_profile');
@@ -1065,6 +1071,11 @@ V.horario = () => {
   const opt = (vals, cur, fmt) => vals.map(v => `<option value="${v}" ${v === cur ? 'selected' : ''}>${fmt(v)}</option>`).join('');
   return `<div class="title-row"><h1>Horario</h1></div>
   <div class="stack">
+    <section class="card agenda-sw ${p.agenda_hidden ? 'off' : ''}"><div class="who"><span class="ic-box">${ic(p.agenda_hidden ? 'lock' : 'eye', 18)}</span>
+      <div style="flex:1;min-width:0"><b>${p.agenda_hidden ? 'Tu agenda está oculta' : 'Tu agenda está visible'}</b>
+      <small>${p.agenda_hidden ? 'Nadie ve tus horarios en el buscador ni en tu perfil. Solo pueden agendar quienes tengan tu link de invitación (en Ubicaciones o en la ficha de cada paciente).'
+        : 'Tus pacientes ven tus horarios libres en el buscador y en tu perfil, y pueden agendar solos.'}</small></div>
+      <label class="switch"><input type="checkbox" data-a="agendaSw" ${p.agenda_hidden ? '' : 'checked'} aria-label="Mostrar mi agenda a los pacientes"><span></span></label></div></section>
     <section class="card"><h3>Sesiones</h3><div class="row2" style="margin-top:12px">
       <label class="field"><span>Duración de la sesión</span><select id="hr-dur">${opt([30, 45, 50, 60, 90, 120], p.session_minutes, v => v + ' minutos')}</select></label>
       <label class="field"><span>Una cita cada</span><select id="hr-step">${opt([30, 45, 60, 90, 120], p.slot_minutes, v => v + ' minutos')}</select></label>
@@ -1809,6 +1820,12 @@ document.addEventListener('click', async e => {
     case 'saveProfile': saveProfile(el); break;
     case 'manualForm': manualForm(); break;
     case 'planModal': closeModal(); planModal(); break;
+    case 'agendaSw': {
+      const hide = !el.checked; el.disabled = true;
+      const { data, error } = await sb.from('profiles').update({ agenda_hidden: hide }).eq('id', S.user.id).select(PCOLS).single();
+      if (error) { el.checked = hide; el.disabled = false; toast('No se pudo cambiar. Intenta de nuevo.'); break; }
+      S.profile = keepPrivate(data); render(); toast(hide ? 'Listo: tu agenda está oculta. Solo agendan quienes tengan tu link de invitación.' : 'Listo: tu agenda está visible para todos.'); break;
+    }
     case 'invRegen': { if (!d.armed) { el.dataset.armed = 1; el.textContent = d.confirm; return; } await invKey(true); render(); toast('Listo: tu link de invitación cambió. El anterior ya no funciona.'); break; }
     case 'invSend': {
       const c = S.clients.find(x => x.id === d.id); if (!c) break;
