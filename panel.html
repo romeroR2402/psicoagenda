@@ -105,6 +105,10 @@
 .alert-c .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.alert-x{border:0;background:none;color:var(--muted);font-size:22px;line-height:1;cursor:pointer;padding:0 2px}
 .alert-inv{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:16px;border-left:4px solid var(--accent)}.alert-inv b{display:block}.alert-inv small{color:var(--muted)}
 @media (max-width:900px){.alerts{top:auto;bottom:84px;right:12px;left:12px;width:auto}}
+.mode-opts{display:grid;gap:8px;margin:10px 0}
+.mode-opt{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--line);border-radius:14px;padding:12px 14px;cursor:pointer}
+.mode-opt:has(input:checked){border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 25%,transparent)}
+.mode-opt input{margin-top:12px;accent-color:var(--accent)}.mode-opt b{display:block;color:var(--ink)}.mode-opt small{color:var(--muted)}
 .agenda-sw{border-left:4px solid var(--ok,#0a7a52)}.agenda-sw.off{border-left-color:#f5a623}.agenda-sw b{display:block}.agenda-sw small{color:var(--muted)}
 .switch{position:relative;width:52px;height:30px;flex:none;cursor:pointer}.switch input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
 .switch span{position:absolute;inset:0;border-radius:999px;background:var(--line);transition:background .2s}
@@ -283,7 +287,7 @@ else sb.auth.onAuthStateChange((ev, session) => {
 });
 
 // Columnas públicas del perfil. Los datos privados (cuenta para cobrar, avisos por correo) se piden aparte con my_private_profile.
-const PCOLS = 'id,agenda_hidden,full_name,slug,specialty,title,license,bio,topics,price,price_online,price_hidden,price_note,session_minutes,slot_minutes,min_notice_hours,timezone,is_listed,is_active,created_at,whatsapp,photo_url,gender,languages,license_verified,cancel_policy,cancel_hours,specialties,services,credentials,is_demo';
+const PCOLS = 'id,agenda_hidden,booking_mode,hours_text,hours_note,full_name,slug,specialty,title,license,bio,topics,price,price_online,price_hidden,price_note,session_minutes,slot_minutes,min_notice_hours,timezone,is_listed,is_active,created_at,whatsapp,photo_url,gender,languages,license_verified,cancel_policy,cancel_hours,specialties,services,credentials,is_demo';
 async function withPrivate(p) {
   if (!p) return p;
   const { data } = await sb.rpc('my_private_profile');
@@ -487,6 +491,7 @@ function alertsModal() {
 }
 
 /* ---------- agenda privada: link de invitación ---------- */
+const bookMode = p => p.booking_mode === 'texto' ? 'texto' : p.agenda_hidden ? 'invitacion' : 'agenda';
 async function invKey(regen = false) {
   if (S.invKey && !regen) return S.invKey;
   const { data, error } = await sb.rpc('my_booking_key', { p_regen: !!regen });
@@ -1071,11 +1076,18 @@ V.horario = () => {
   const opt = (vals, cur, fmt) => vals.map(v => `<option value="${v}" ${v === cur ? 'selected' : ''}>${fmt(v)}</option>`).join('');
   return `<div class="title-row"><h1>Horario</h1></div>
   <div class="stack">
-    <section class="card agenda-sw ${p.agenda_hidden ? 'off' : ''}"><div class="who"><span class="ic-box">${ic(p.agenda_hidden ? 'lock' : 'eye', 18)}</span>
-      <div style="flex:1;min-width:0"><b>${p.agenda_hidden ? 'Tu agenda está oculta' : 'Tu agenda está visible'}</b>
-      <small>${p.agenda_hidden ? 'Nadie ve tus horarios en el buscador ni en tu perfil. Solo pueden agendar quienes tengan tu link de invitación (en Ubicaciones o en la ficha de cada paciente).'
-        : 'Tus pacientes ven tus horarios libres en el buscador y en tu perfil, y pueden agendar solos.'}</small></div>
-      <label class="switch"><input type="checkbox" data-a="agendaSw" ${p.agenda_hidden ? '' : 'checked'} aria-label="Mostrar mi agenda a los pacientes"><span></span></label></div></section>
+    <section class="card form agenda-mode"><h3>¿Cómo agendan tus pacientes?</h3>
+      <div class="mode-opts" role="radiogroup">${[
+        ['agenda', 'eye', 'Agenda en línea', 'Ven tus horarios libres y apartan su cita solos.'],
+        ['invitacion', 'lock', 'Agenda solo con invitación', 'Tu agenda está oculta. Solo agendan quienes tengan tu link de invitación.'],
+        ['texto', 'phone', 'Sin agenda: muestro mis horarios y me llaman', 'En tu perfil aparece el texto que escribas, con botones para llamarte o escribirte.'],
+      ].map(([v, i, t, d]) => `<label class="mode-opt"><input type="radio" name="bk-mode" value="${v}" ${bookMode(p) === v ? 'checked' : ''}><span class="ic-box">${ic(i, 18)}</span><span><b>${t}</b><small>${d}</small></span></label>`).join('')}</div>
+      <div id="mode-texto" class="stack" style="gap:10px" ${bookMode(p) === 'texto' ? '' : 'hidden'}>
+        <label class="field"><span>Tus horarios libres</span><textarea id="hr-text" rows="3" maxlength="600" placeholder="Ej. Lunes, martes y miércoles de 3 a 4 pm y de 8 a 10 pm">${esc(p.hours_text || '')}</textarea></label>
+        <label class="field"><span>Mensaje para tus pacientes</span><input id="hr-note" maxlength="120" value="${esc(p.hours_note || '')}" placeholder="Llama para hacer tu cita"></label>
+        <small class="muted">${p.whatsapp ? `Tus pacientes verán los botones "Llamar" y "WhatsApp" con tu número ${esc(p.whatsapp)} (se cambia en Mi perfil).`
+          : '<b style="color:var(--bad)">Agrega tu número de WhatsApp en Mi perfil</b> para que aparezcan los botones de llamar y escribirte.'}</small></div>
+      <p class="err" id="mode-err"></p><button class="btn pri" style="align-self:flex-start" data-a="saveMode">Guardar</button></section>
     <section class="card"><h3>Sesiones</h3><div class="row2" style="margin-top:12px">
       <label class="field"><span>Duración de la sesión</span><select id="hr-dur">${opt([30, 45, 50, 60, 90, 120], p.session_minutes, v => v + ' minutos')}</select></label>
       <label class="field"><span>Una cita cada</span><select id="hr-step">${opt([30, 45, 60, 90, 120], p.slot_minutes, v => v + ' minutos')}</select></label>
@@ -1748,6 +1760,7 @@ document.addEventListener('input', e => {
   if (t.id === 'pf-slug') updateSlugUrl();
 });
 document.addEventListener('change', e => {
+  if (e.target.name === 'bk-mode') document.getElementById('mode-texto').hidden = e.target.value !== 'texto';
   if (e.target.id === 'pf-price-hide') document.getElementById('pf-note-w').hidden = !e.target.checked;
   if (e.target.dataset.b && S.builder && e.target.type !== 'text') syncBuilder(e.target);
   if (e.target.id === 'pf-file' && e.target.files[0]) uploadPhoto(e.target.files[0]);
@@ -1820,11 +1833,19 @@ document.addEventListener('click', async e => {
     case 'saveProfile': saveProfile(el); break;
     case 'manualForm': manualForm(); break;
     case 'planModal': closeModal(); planModal(); break;
-    case 'agendaSw': {
-      const hide = !el.checked; el.disabled = true;
-      const { data, error } = await sb.from('profiles').update({ agenda_hidden: hide }).eq('id', S.user.id).select(PCOLS).single();
-      if (error) { el.checked = hide; el.disabled = false; toast('No se pudo cambiar. Intenta de nuevo.'); break; }
-      S.profile = keepPrivate(data); render(); toast(hide ? 'Listo: tu agenda está oculta. Solo agendan quienes tengan tu link de invitación.' : 'Listo: tu agenda está visible para todos.'); break;
+    case 'saveMode': {
+      const mode = document.querySelector('input[name="bk-mode"]:checked')?.value || 'agenda';
+      const patch = { booking_mode: mode === 'texto' ? 'texto' : 'agenda', agenda_hidden: mode !== 'agenda' };
+      if (mode === 'texto') {
+        patch.hours_text = val('hr-text') || null; patch.hours_note = val('hr-note') || null;
+        if (!patch.hours_text) return setErr('mode-err', 'Escribe tus horarios libres, por ejemplo: Lunes y martes de 3 a 4 pm.');
+      }
+      busy(el, true, 'Guardando…');
+      const { data, error } = await sb.from('profiles').update(patch).eq('id', S.user.id).select(PCOLS).single();
+      busy(el, false);
+      if (error) return setErr('mode-err', 'No se pudo guardar. Intenta de nuevo.');
+      S.profile = keepPrivate(data); render();
+      toast({ agenda: 'Listo: tu agenda está visible para todos.', invitacion: 'Listo: solo agendan quienes tengan tu link de invitación.', texto: 'Listo: tu perfil muestra tus horarios y botones para llamarte.' }[mode]); break;
     }
     case 'invRegen': { if (!d.armed) { el.dataset.armed = 1; el.textContent = d.confirm; return; } await invKey(true); render(); toast('Listo: tu link de invitación cambió. El anterior ya no funciona.'); break; }
     case 'invSend': {

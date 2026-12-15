@@ -230,6 +230,12 @@ y en el menú de la cuenta del especialista.
 - Se editan en Mi perfil → "Precio por sesión". Los muestran el buscador, el mapa, el perfil y el link de cita del paciente
   (`get_appointment` devuelve el precio de la modalidad de esa cita, o la leyenda). Funciones comunes: `PA.priceLabel/priceShort/priceOf`.
 
+## ¿Cómo agendan los pacientes? (Horario)
+Tres opciones en Horario: **Agenda en línea**, **Agenda solo con invitación** (`agenda_hidden`) o **Sin agenda: muestro mis horarios
+y me llaman** (`booking_mode = 'texto'`): el perfil muestra `hours_text` (texto libre, p. ej. "Lunes a miércoles de 3 a 4 pm") y
+`hours_note` ("Llama para hacer tu cita") con botones **Llamar** (tel:) y **WhatsApp** usando el número del perfil. En ese modo la agenda
+en línea queda oculta (`agenda_hidden = true`).
+
 ## Agenda privada (solo por invitación)
 - **Interruptor general** en Horario: "Tu agenda está visible / oculta" (`profiles.agenda_hidden`). Oculta TODOS los horarios
   (buscador, perfil y consulta directa a la base); solo agendan quienes tengan el link de invitación. El perfil sigue publicado.

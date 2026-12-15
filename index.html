@@ -197,7 +197,7 @@ function mini(p) {
       <button class="mini-nav" data-a="mini" data-id="${p.id}" data-d="1" ${v.off + STEP >= WINDOW ? 'disabled' : ''} aria-label="Días siguientes"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button></div>
     <div class="mini-g">${any ? days.map(k => { const ss = daySlots(p, k);
         return `<div class="mini-col">${ss.length ? ss.slice(0, rows).map(s => `<a class="tslot" href="${href(s)}">${new Date(s).toLocaleTimeString('es-MX', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}</a>`).join('') : '<span class="dash">–</span>'}</div>`; }).join('')
-      : `<div class="none-slots">${nextSlot(p) ? `Sin horarios estos días. <button class="link" data-a="jump" data-id="${p.id}">Próximo: ${kLabel(dayKey(nextSlot(p), tz), { weekday: 'short', day: 'numeric', month: 'short' })}</button>` : p.agenda_hidden ? `Agenda por invitación. <a class="link" href="perfil.html?p=${encodeURIComponent(p.slug)}#agendar">Ver cómo pedir cita</a>` : 'Sin horarios libres por ahora.'}</div>`}</div>
+      : `<div class="none-slots">${nextSlot(p) ? `Sin horarios estos días. <button class="link" data-a="jump" data-id="${p.id}">Próximo: ${kLabel(dayKey(nextSlot(p), tz), { weekday: 'short', day: 'numeric', month: 'short' })}</button>` : p.booking_mode === 'texto' ? `${esc(String(p.hours_text || '').split('\n')[0].slice(0, 90))}<br><a class="link" href="perfil.html?p=${encodeURIComponent(p.slug)}#agendar">${esc(p.hours_note || 'Llama para hacer tu cita')}</a>` : p.agenda_hidden ? `Agenda por invitación. <a class="link" href="perfil.html?p=${encodeURIComponent(p.slug)}#agendar">Ver cómo pedir cita</a>` : 'Sin horarios libres por ahora.'}</div>`}</div>
     ${any && needMore ? `<div class="more"><button data-a="more" data-id="${p.id}">${v.more ? 'Mostrar menos horarios ▴' : 'Mostrar más horarios ▾'}</button></div>` : ''}
   </div>`;
 }
@@ -312,7 +312,7 @@ function mapModal(focusId) {
 async function load() {
   if (!sb) { list.innerHTML = '<div class="empty" style="margin:18px">No se pudo cargar la conexión.</div>'; return; }
   const { data, error } = await sb.from('profiles')
-    .select('id,full_name,slug,specialty,specialties,title,license,license_verified,agenda_hidden,bio,topics,price,price_online,price_hidden,price_note,session_minutes,photo_url,timezone,gender,languages,locations(id,kind,name,address,city,state,district,lat,lng,maps_url)')
+    .select('id,full_name,slug,specialty,specialties,title,license,license_verified,agenda_hidden,booking_mode,hours_text,hours_note,bio,topics,price,price_online,price_hidden,price_note,session_minutes,photo_url,timezone,gender,languages,locations(id,kind,name,address,city,state,district,lat,lng,maps_url)')
     .eq('is_listed', true).eq('is_active', true).eq('is_demo', false).order('created_at');
   if (error) { list.innerHTML = '<div class="empty" style="margin:18px">No pudimos cargar los especialistas. Revisa tu conexión y recarga la página.</div>'; return; }
   all = data;

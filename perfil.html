@@ -22,6 +22,11 @@
 .page{padding-block:28px 56px}
 .layout{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:24px;align-items:start}
 .sticky{position:sticky;top:84px}
+.hours-box{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--line);border-radius:14px;padding:16px;margin-top:12px;background:var(--bg)}
+.hours-box p{margin:0;font-size:17px;font-weight:600;color:var(--ink);line-height:1.5}
+.hours-note{display:flex;gap:8px;align-items:center;color:var(--muted);margin:14px 0 0}
+.hours-acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}.hours-acts .btn{flex:1 1 200px;justify-content:center}
+.btn.wa{background:#25d366;color:#fff;border-color:transparent}
 .inv-box{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:10px;background:var(--bg)}
 .inv-box b{color:var(--ink)}
 .head{display:flex;gap:18px;align-items:center}
@@ -113,7 +118,7 @@ function fail(msg) { root.innerHTML = `${SITE ? '' : '<a class="back" href="inde
 let MODS = null;
 async function load() {
   if (!sb) return fail('No se pudo cargar la conexión.');
-  const { data, error } = await sb.from('profiles').select('id,is_demo,agenda_hidden,full_name,slug,specialty,specialties,services,credentials,title,license,license_verified,cancel_policy,cancel_hours,bio,topics,price,price_online,price_hidden,price_note,session_minutes,timezone,photo_url,whatsapp,languages,locations(id,kind,name,is_private,address,city,lat,lng,maps_url),schedules(weekday,start_time,end_time,location_id)')
+  const { data, error } = await sb.from('profiles').select('id,is_demo,agenda_hidden,booking_mode,hours_text,hours_note,full_name,slug,specialty,specialties,services,credentials,title,license,license_verified,cancel_policy,cancel_hours,bio,topics,price,price_online,price_hidden,price_note,session_minutes,timezone,photo_url,whatsapp,languages,locations(id,kind,name,is_private,address,city,lat,lng,maps_url),schedules(weekday,start_time,end_time,location_id)')
     .eq('slug', slug).eq('is_listed', true).eq('is_active', true).maybeSingle();
   if (error || !data) return fail('Puede que el link esté mal escrito o que el especialista ya no esté disponible.');
   // La página propia (?sitio=) es parte del plan: sin el módulo se muestra el perfil normal
@@ -225,6 +230,16 @@ function renderBooking(err = '') {
   const el = document.getElementById('booking'); if (!el) return;
   const opts = placeOptions(), cur = locOf(B.loc);
   if (!(P.locations || []).length) { el.innerHTML = `<h2>Agenda tu cita</h2><p class="muted">Este especialista todavía no configura dónde atiende. Vuelve pronto.</p>`; return; }
+  // Sin agenda: el especialista describe sus horarios y el paciente le llama o escribe
+  if (P.booking_mode === 'texto' && !INV) {
+    const first = P.full_name.split(' ')[0], d = String(P.whatsapp || '').replace(/\D/g, ''), tel = d ? 'tel:+' + (d.length === 10 ? '52' + d : d) : '';
+    el.innerHTML = `${P.is_demo ? '<div class="demo-note">Perfil de demostración: los datos son de ejemplo.</div>' : ''}<h2>Horarios disponibles</h2>
+      <div class="hours-box"><span class="ic-box">${ic('clock', 18)}</span><p class="pre">${esc(P.hours_text || 'Consulta mis horarios por teléfono.')}</p></div>
+      <p class="hours-note">${ic('phone', 15)} ${esc(P.hours_note || 'Llama para hacer tu cita')}</p>
+      <div class="hours-acts">${tel ? `<a class="btn pri" href="${tel}">${ic('phone', 16)} Llamar para hacer cita</a>` : ''}
+        ${d ? `<a class="btn wa" href="${esc(PA.waLink(P.whatsapp, `Hola ${first}, me gustaría hacer una cita contigo.`))}" target="_blank" rel="noopener">${ic('phone', 16)} Escribir por WhatsApp</a>` : ''}</div>`;
+    return;
+  }
   // Agenda solo por invitación: sin link no hay horarios que mostrar
   const privOnly = !INV && !opts.length && (P.agenda_hidden || (P.locations || []).some(l => l.is_private));
   if (privOnly) {
