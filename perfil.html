@@ -68,6 +68,9 @@
 .rv-h small{color:var(--muted)}
 .vbadge{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;color:var(--ok);background:var(--ok-soft);padding:3px 9px;border-radius:999px}
 .vbadge.warn{color:var(--bad);background:var(--bad-soft)}
+.rbadge{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;color:var(--muted);background:var(--pebble);padding:3px 9px;border-radius:999px}
+.rec-form{display:grid;gap:12px;margin-top:14px;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--pebble)}
+.rec-ok{margin-top:14px;padding:14px;border-radius:12px;background:var(--ok-soft);color:var(--ink);font-size:14px}
 .rv-reply{margin-top:10px;background:var(--pebble);border-radius:10px;padding:10px 12px;font-size:13.5px}
 .demo-note{background:var(--warn-soft);color:var(--warn);border-radius:10px;padding:10px 12px;font-size:13px;font-weight:700;margin-bottom:12px}
 .svc-list{display:flex;flex-direction:column;margin-top:6px}
@@ -106,7 +109,7 @@ if (!SITE) { try { sessionStorage.removeItem('mc_sitio'); } catch (e) {} } else 
 const SQ = PA.siteQS(SITE);
 // Link de invitación (?inv=...): deja ver los horarios de las ubicaciones con agenda privada. Se recuerda en esta pestaña.
 const INV = (() => { const k = QP.get('inv'); try { if (k) sessionStorage.setItem('mc_inv_' + slug, k); return k || sessionStorage.getItem('mc_inv_' + slug) || null; } catch (e) { return k; } })();
-let P = null, slots = [], byDay = {}, B = { loc: null, day: null, slot: null }, RV = null, rvAll = false;
+let P = null, slots = [], byDay = {}, B = { loc: null, day: null, slot: null }, RV = null, rvAll = false, RC = null, rcAll = false, rcForm = location.hash === '#recomendar', rcDone = '';
 const STAR = n => `<svg viewBox="0 0 24 24" width="${n}" height="${n}" fill="currentColor" aria-hidden="true"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg>`;
 const starsI = (r, n = 16) => `<span class="stars-i" aria-label="${r} de 5">${[1, 2, 3, 4, 5].map(i => `<span class="${i <= Math.round(r) ? '' : 'off'}">${STAR(n)}</span>`).join('')}</span>`;
 const hoursTxt = h => h >= 24 && h % 24 === 0 ? `${h / 24} día${h / 24 > 1 ? 's' : ''}` : `${h} hora${h === 1 ? '' : 's'}`;
@@ -129,6 +132,7 @@ async function load() {
   render();
   sb.rpc('public_events', { p_psych: P.id }).then(({ data }) => { if (data && data.length) renderEvents(data); });
   sb.rpc('public_reviews', { p_psych: P.id }).then(({ data }) => { RV = data; renderReviews(); });
+  sb.rpc('public_recommendations', { p_psych: P.id }).then(({ data }) => { RC = data || []; renderRecs(); if (rcForm) document.getElementById('recs')?.scrollIntoView({ block: 'start' }); });
   await loadSlots();
 }
 
@@ -181,6 +185,33 @@ function renderReviews() {
     ${RV.items.length > 5 ? `<button class="btn neu" data-a="rvmore" style="margin-top:6px">${rvAll ? 'Ver menos' : `Ver las ${RV.items.length} opiniones`}</button>` : ''}`;
 }
 
+// Recomendaciones: cualquiera con el link puede dejar una; el especialista decide cuáles se publican.
+const RELS = { paciente: 'Paciente', familiar: 'Familiar de un paciente', colega: 'Colega', otro: 'Otro' };
+function renderRecs() {
+  const el = document.getElementById('recs'); if (!el || !RC) return;
+  if (MODS && !MODS.includes('opiniones')) { el.remove(); return; }
+  el.hidden = false;
+  const first = P.full_name.split(' ')[0], items = rcAll ? RC : RC.slice(0, 4);
+  el.innerHTML = `<div class="rv-h"><h3>Recomendaciones</h3>${rcForm || rcDone ? '' : `<button class="btn sec sm" data-a="rcopen">Recomendar a ${esc(first)}</button>`}</div>
+    ${RC.length ? `<p class="muted small" style="margin:6px 0 0">${ic('shield', 13)} Las escriben pacientes, familiares o colegas. A diferencia de las opiniones, no requieren cita y ${esc(first)} elige cuáles se muestran.</p>
+      ${items.map(r => `<div class="rv"><div class="rv-h"><b>${esc(r.author)}</b><small>${new Date(r.created_at).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' })}</small></div>
+        <div style="margin-top:6px"><span class="rbadge">${esc(RELS[r.relation] || 'Recomendación')}</span></div>
+        <p class="pre" style="margin:10px 0 0">${esc(r.body)}</p></div>`).join('')}
+      ${RC.length > 4 ? `<button class="btn neu" data-a="rcmore" style="margin-top:6px">${rcAll ? 'Ver menos' : `Ver las ${RC.length} recomendaciones`}</button>` : ''}`
+    : `<p class="muted" style="margin:8px 0 0">${rcDone || rcForm ? '' : `¿Conoces el trabajo de ${esc(first)}? Sé la primera persona en recomendarle.`}</p>`}
+    ${rcDone ? `<div class="rec-ok">${rcDone}</div>` : ''}
+    ${rcForm && !rcDone ? `<form class="rec-form" id="f-rec" novalidate>
+      <b>Recomendar a ${esc(P.full_name)}</b>
+      <label class="field"><span>Tu nombre como quieres que aparezca</span><input id="rc-name" maxlength="60" autocomplete="name" placeholder="Ej. Laura H."></label>
+      <label class="field"><span>¿Quién eres?</span><select id="rc-rel"><option value="paciente">Paciente</option><option value="familiar">Familiar de un paciente</option><option value="colega">Colega</option><option value="otro">Otro</option></select></label>
+      <label class="field"><span>Tu recomendación</span><textarea id="rc-body" maxlength="1000" placeholder="Cuenta por qué recomiendas a ${esc(first)}: el trato, la puntualidad, cómo te sentiste…"></textarea></label>
+      <p class="muted small" style="margin:0">No escribas diagnósticos, medicamentos ni detalles de salud. Puedes usar solo tu primer nombre o tus iniciales.</p>
+      <label class="consent"><input type="checkbox" id="rc-ok"><span>Acepto que mi nombre y mi recomendación se publiquen en el perfil de ${esc(first)} si decide mostrarla, y he leído el <a href="aviso-privacidad.html" target="_blank" rel="noopener">Aviso de privacidad</a>. Entiendo que publicarla puede dar a entender que fui paciente.</span></label>
+      <p class="err" id="rc-err" role="alert" style="margin:0"></p>
+      <div class="chips"><button class="btn pri" id="rc-go" type="submit">Enviar recomendación</button><button class="btn neu" type="button" data-a="rcclose">Cancelar</button></div>
+    </form>` : ''}`;
+}
+
 function renderEvents(list) {
   const el = document.getElementById('events'); if (!el) return;
   el.hidden = false;
@@ -212,6 +243,7 @@ function render() {
           ${l.kind === 'presencial' ? `<div class="chips" style="margin-top:8px"><a class="btn sec sm" href="${esc(PA.gdir(l))}" target="_blank" rel="noopener">${ic('pin', 14)} Cómo llegar</a><a class="btn neu sm" href="${esc(PA.gmaps(l))}" target="_blank" rel="noopener">Ver en Google Maps</a></div>` : ''}</div></div>`).join('') : '<p class="muted">Aún no hay ubicaciones registradas.</p>'}</div>
         ${locs.some(l => l.lat != null) ? '<div class="locmap" id="locmap"></div>' : ''}</section>
       <section class="card" id="reviews"><h3>Opiniones</h3><p class="muted small">Cargando…</p></section>
+      <section class="card" id="recs" hidden></section>
       <section class="card" id="events" hidden></section>
     </div>
     <div class="sticky" id="agendar"><section class="card" id="booking"></section></div>
@@ -295,6 +327,9 @@ const val = id => (document.getElementById(id)?.value || '').trim();
 document.addEventListener('click', e => {
   const m = e.target.closest('[data-mode]'), d = e.target.closest('[data-day]'), s = e.target.closest('[data-slot]'), sc = e.target.closest('[data-scroll]');
   if (e.target.closest('[data-a="rvmore"]')) { rvAll = !rvAll; renderReviews(); return; }
+  if (e.target.closest('[data-a="rcmore"]')) { rcAll = !rcAll; renderRecs(); return; }
+  if (e.target.closest('[data-a="rcopen"]')) { rcForm = true; renderRecs(); document.getElementById('rc-name')?.focus(); return; }
+  if (e.target.closest('[data-a="rcclose"]')) { rcForm = false; renderRecs(); return; }
   if (sc) { const row = document.getElementById('days'); row.scrollBy({ left: +sc.dataset.scroll * row.clientWidth * 0.8 }); return; }
   const pl = e.target.closest('[data-place]');
   if (pl) { B.loc = pl.dataset.place; B.slot = null; B.day = null; regroup(); renderBooking(); return; }
@@ -302,6 +337,24 @@ document.addEventListener('click', e => {
   if (s) { B.slot = s.dataset.slot; renderBooking(); document.getElementById('bk-name').focus({ preventScroll: true }); }
 });
 document.addEventListener('submit', async e => {
+  if (e.target.id === 'f-rec') {
+    e.preventDefault();
+    const err = document.getElementById('rc-err'), btn = document.getElementById('rc-go'), name = val('rc-name'), body = val('rc-body');
+    if (name.length < 2) return err.textContent = 'Escribe tu nombre o tus iniciales.';
+    if (body.length < 10) return err.textContent = 'Escribe tu recomendación (al menos 10 letras).';
+    if (!document.getElementById('rc-ok').checked) return err.textContent = 'Para enviarla, marca la casilla de aceptación.';
+    btn.disabled = true; btn.textContent = 'Enviando…';
+    const { data, error } = await sb.rpc('submit_recommendation', { p_psych: P.id, p_author: name, p_relation: val('rc-rel'), p_body: body, p_consent: true });
+    if (error || !data.ok) {
+      btn.disabled = false; btn.textContent = 'Enviar recomendación';
+      const MSG = { limit: 'Este perfil recibió muchas recomendaciones hoy. Intenta mañana.', off: 'Este especialista no recibe recomendaciones por ahora.', author: 'Revisa tu nombre.', body: 'Tu recomendación debe tener entre 10 y 1000 letras.' };
+      return err.textContent = MSG[data?.error] || 'No pudimos enviarla. Intenta de nuevo.';
+    }
+    const first = esc(P.full_name.split(' ')[0]);
+    rcDone = data.status === 'published' ? `¡Gracias! Tu recomendación ya se ve en el perfil de ${first}.` : `¡Gracias! Le avisamos a ${first}. Tu recomendación aparecerá aquí cuando la apruebe.`;
+    if (data.status === 'published') { const r = await sb.rpc('public_recommendations', { p_psych: P.id }); RC = r.data || RC; }
+    rcForm = false; renderRecs(); return;
+  }
   if (e.target.id !== 'f-book') return;
   e.preventDefault();
   const err = document.getElementById('bk-err'), btn = document.getElementById('bk-go');

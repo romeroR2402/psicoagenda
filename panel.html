@@ -303,7 +303,7 @@ async function loadAll() {
   // El superadministrador no usa el panel de especialista: va directo a Administración
   if (S.isAdmin) { location.replace('admin.html'); return; }
   if (S.profile) {
-    const [l, s, t, a, c, sv, lk, nt, ev, at, ps, rv] = await Promise.all([
+    const [l, s, t, a, c, sv, lk, nt, ev, at, ps, rv, rc] = await Promise.all([
       sb.from('locations').select('*').eq('owner_id', uid).order('created_at'),
       sb.from('schedules').select('*').eq('owner_id', uid).order('weekday').order('start_time'),
       sb.from('time_off').select('*').eq('owner_id', uid).order('date_from'),
@@ -316,10 +316,11 @@ async function loadAll() {
       sb.from('event_attendees').select('*').eq('owner_id', uid).order('created_at'),
       sb.from('professional_settings').select('*').eq('user_id', uid).maybeSingle(),
       sb.from('reviews').select('*, appointments(patient_name, starts_at, mode)').eq('psychologist_id', uid).order('created_at', { ascending: false }),
+      sb.from('recommendations').select('*').eq('psychologist_id', uid).order('created_at', { ascending: false }),
     ]);
     S.locations = l.data || []; S.schedules = s.data || []; S.timeOff = t.data || []; S.appts = a.data || []; apptChanges(S.appts); startLive(); invKey(); setTimeout(soonCheck, 1500);
     S.clients = c.data || []; S.surveys = sv.data || []; S.links = lk.data || []; S.notes = nt.data || [];
-    S.events = ev.data || []; S.attendees = at.data || []; S.psettings = ps.data || null; S.reviews = rv.data || [];
+    S.events = ev.data || []; S.attendees = at.data || []; S.psettings = ps.data || null; S.reviews = rv.data || []; S.recs = rc.data || [];
     S.week = null;
   }
   S.loaded = true; lastLoad = Date.now();
@@ -540,7 +541,7 @@ const HELP = {
   citas: ['Las solicitudes de tus pacientes. Cuando suben su comprobante, revísalo y toca Aprobar para confirmar la cita, o Rechazar para liberar el horario.'],
   pacientes: ['Tu lista de pacientes. Cada uno tiene su ficha con datos de contacto, encuestas y citas. Quien agenda contigo se agrega solo.'],
   conferencias: ['Crea conferencias, talleres y grupos de apoyo, presenciales o en línea, con o sin costo. Invita a tus pacientes por WhatsApp y mira quién confirmó.'],
-  opiniones: ['Lo que opinan tus pacientes después de una cita confirmada. No puedes borrarlas, pero sí responder públicamente con respeto.'],
+  opiniones: ['Lo que opinan tus pacientes después de una cita confirmada. No puedes borrarlas, pero sí responder públicamente con respeto.', 'Recomendaciones: cualquier persona con tu link puede recomendarte. Te avisamos y tú decides cuáles se ven: publicar, ocultar, volver a mostrar o eliminar.'],
   horario: ['Los días y horas en que atiendes en cada consultorio, cuánto dura la sesión, con cuánta anticipación te pueden agendar y tus días de descanso.'],
   ubicaciones: ['Tus consultorios y la consulta en línea. Márcalos en el mapa para que te encuentren por alcaldía o municipio y para el botón "Cómo llegar".'],
   perfil: ['Tu foto, especialidad, título, precio, servicios, formación, datos de pago y política de cancelación. Arriba está el enlace de tu página propia y su código QR.'],
@@ -894,7 +895,7 @@ V.inicio = () => {
     </div>`;
 };
 
-const NOTE_EV = { booked: 'Cita solicitada', review: 'Comprobante recibido', confirmed: 'Cita confirmada', rejected: 'Cita rechazada', cancelled: 'Cita cancelada', reminder: 'Recordatorio', soon: 'Sesión por empezar', review_request: 'Opinión solicitada', rescheduled: 'Cita reagendada' };
+const NOTE_EV = { booked: 'Cita solicitada', review: 'Comprobante recibido', confirmed: 'Cita confirmada', rejected: 'Cita rechazada', cancelled: 'Cita cancelada', reminder: 'Recordatorio', soon: 'Sesión por empezar', review_request: 'Opinión solicitada', recommendation: 'Nueva recomendación', rescheduled: 'Cita reagendada' };
 function notesCard() {
   const noProvider = S.notes.some(n => n.status === 'skipped' && /servicio de correo|remitente/.test(n.detail || ''));
   return `<section class="card"><h3>Avisos enviados</h3>
@@ -1607,6 +1608,12 @@ function testWa() {
 
 /* Encuestas */
 /* ---------- opiniones ---------- */
+async function saveRecAuto(cb) {
+  cb.disabled = true;
+  const { data, error } = await sb.from('professional_settings').upsert({ user_id: S.user.id, recs_auto: cb.checked, updated_at: new Date().toISOString() }, { onConflict: 'user_id' }).select().single();
+  cb.disabled = false; if (error) { cb.checked = !cb.checked; return toast('No se pudo guardar.'); }
+  S.psettings = data; toast(cb.checked ? 'Las nuevas recomendaciones se publicarán solas' : 'Revisarás cada recomendación antes de publicarla');
+}
 V.opiniones = () => {
   const R = S.reviews.filter(r => !r.hidden), n = R.length, avg = n ? (R.reduce((t, r) => t + r.rating, 0) / n).toFixed(1) : '—';
   const stars = r => `<span style="color:#f5a623;letter-spacing:1px">${'★'.repeat(r)}<span style="color:var(--line)">${'★'.repeat(5 - r)}</span></span>`;
@@ -1620,8 +1627,29 @@ V.opiniones = () => {
       ${r.comment ? `<p class="pre" style="margin:12px 0 0">${esc(r.comment)}</p>` : '<p class="muted small" style="margin:12px 0 0">Sin comentario.</p>'}
       <label class="field" style="margin-top:12px"><span>${r.reply ? 'Tu respuesta pública' : 'Responder públicamente'}</span><textarea id="rp-${r.id}" maxlength="1000" placeholder="Agradece o aclara con respeto. Nunca compartas datos clínicos.">${esc(r.reply || '')}</textarea></label>
       <div class="acts" style="margin-top:8px"><button class="btn pri sm" data-a="replyRv" data-id="${r.id}">${r.reply ? 'Actualizar respuesta' : 'Publicar respuesta'}</button></div></article>`).join('')}</div>`
-    : '<div class="empty">Aún no tienes opiniones. Cuando un paciente con cita confirmada opine, aparecerá aquí.</div>'}`;
+    : '<div class="empty">Aún no tienes opiniones. Cuando un paciente con cita confirmada opine, aparecerá aquí.</div>'}
+  ${recsHtml()}`;
 };
+const REC_REL = { paciente: 'Paciente', familiar: 'Familiar de paciente', colega: 'Colega', otro: 'Otra persona' };
+const REC_ST = { pending: ['Por revisar', 'p-warn'], published: ['Publicada', 'p-ok'], hidden: ['Oculta', 'p-mute'] };
+const recUrl = () => pageUrl('perfil.html?p=' + encodeURIComponent(S.profile.slug)) + '#recomendar';
+function recsHtml() {
+  const L = [...(S.recs || [])].sort((a, b) => (a.status === 'pending' ? 0 : 1) - (b.status === 'pending' ? 0 : 1)), pend = L.filter(r => r.status === 'pending').length, auto = !!S.psettings?.recs_auto, u = recUrl();
+  const msg = `Hola, si te gustó mi atención, ¿me ayudas con una recomendación? Solo toma un minuto: ${u}`;
+  return `<div class="title-row" style="margin-top:32px" id="recs"><h2 style="margin:0">Recomendaciones ${pend ? `<span class="pill p-warn">${pend} por revisar</span>` : ''}</h2></div>
+  <div class="note-priv" style="margin-bottom:16px">${ic('shield', 16)} Cualquier persona con tu link puede recomendarte, aunque no tenga cita. Te avisamos por correo y WhatsApp, y <b>tú decides cuáles se ven</b> en tu perfil: puedes publicarlas, ocultarlas, volver a mostrarlas o eliminarlas cuando quieras. En tu perfil se indica que tú eliges cuáles mostrar.</div>
+  <div class="card stack" style="gap:10px;margin-bottom:16px"><b>Pide recomendaciones</b><small class="muted">Comparte este link con tus pacientes o colegas. Abre tu perfil directo en el formulario.</small>
+    <div class="acts"><input class="in" id="rec-url" value="${esc(u)}" readonly style="flex:1;min-width:200px"><button class="btn neu sm" data-a="copy" data-u="${esc(u)}" data-el="rec-url">Copiar link</button>
+    <a class="btn sec sm" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">${ic('phone', 14)} Compartir por WhatsApp</a></div>
+    <label class="check"><input type="checkbox" id="rec-auto" ${auto ? 'checked' : ''}> Publicar automáticamente las nuevas recomendaciones (después puedes ocultarlas o eliminarlas)</label></div>
+  ${L.length ? `<div class="stack">${L.map(r => `<article class="card">
+      <div class="who" style="justify-content:space-between;flex-wrap:wrap"><div><b>${esc(r.author)}</b><small>${REC_REL[r.relation] || ''} · ${fmtDay(r.created_at, S.profile.timezone)}</small></div><span class="pill ${REC_ST[r.status][1]}">${REC_ST[r.status][0]}</span></div>
+      <p class="pre" style="margin:12px 0 0">${esc(r.body)}</p>
+      <div class="acts" style="margin-top:12px">${r.status !== 'published' ? `<button class="btn pri sm" data-a="setRec" data-id="${r.id}" data-s="published">${r.status === 'pending' ? 'Publicar' : 'Volver a mostrar'}</button>` : ''}
+        ${r.status !== 'hidden' ? `<button class="btn neu sm" data-a="setRec" data-id="${r.id}" data-s="hidden">Ocultar</button>` : ''}
+        <button class="btn sec sm" data-a="setRec" data-id="${r.id}" data-s="deleted">Eliminar</button></div></article>`).join('')}</div>`
+    : '<div class="empty">Aún no tienes recomendaciones. Comparte tu link para recibir las primeras.</div>'}`;
+}
 
 V.encuestas = () => `<div class="title-row"><h1>Encuestas</h1><div class="acts"><button class="btn neu sm" data-a="reload">Actualizar</button><button class="btn pri" data-a="newSurvey">+ Nueva encuesta</button></div></div>
   <div class="grid">${S.surveys.map(s => { const ls = S.links.filter(l => l.survey_id === s.id), done = ls.filter(l => l.status === 'done').length;
@@ -1763,6 +1791,7 @@ document.addEventListener('change', e => {
   if (e.target.name === 'bk-mode') document.getElementById('mode-texto').hidden = e.target.value !== 'texto';
   if (e.target.id === 'pf-price-hide') document.getElementById('pf-note-w').hidden = !e.target.checked;
   if (e.target.dataset.b && S.builder && e.target.type !== 'text') syncBuilder(e.target);
+  if (e.target.id === 'rec-auto') saveRecAuto(e.target);
   if (e.target.id === 'pf-file' && e.target.files[0]) uploadPhoto(e.target.files[0]);
   if (e.target.id === 'ev-mode') { document.getElementById('ev-pres').hidden = e.target.value !== 'presencial'; document.getElementById('ev-url-w').hidden = e.target.value !== 'en_linea'; }
   if (e.target.id === 'ev-via') {
@@ -1876,6 +1905,13 @@ document.addEventListener('click', async e => {
       el.disabled = true; const { data, error } = await sb.rpc('reply_review', { p_id: d.id, p_reply: val('rp-' + d.id) }); el.disabled = false;
       if (error || !data.ok) return toast('No se pudo guardar la respuesta.');
       const r = S.reviews.find(x => x.id === d.id); r.reply = val('rp-' + d.id) || null; toast('Respuesta publicada'); render(); break;
+    }
+    case 'setRec': {
+      if (d.s === 'deleted' && !confirm('¿Eliminar esta recomendación para siempre?')) return;
+      el.disabled = true; const { data, error } = await sb.rpc('set_recommendation', { p_id: d.id, p_status: d.s }); el.disabled = false;
+      if (error || !data?.ok) return toast('No se pudo guardar el cambio.');
+      if (d.s === 'deleted') S.recs = S.recs.filter(x => x.id !== d.id); else S.recs.find(x => x.id === d.id).status = d.s;
+      toast({ published: 'Recomendación publicada', hidden: 'Recomendación oculta', deleted: 'Recomendación eliminada' }[d.s]); render(); break;
     }
     case 'delPhoto': setPhoto(null); break;
     case 'copy': PA.copy(d.u, document.getElementById(d.el)); break;

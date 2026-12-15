@@ -60,6 +60,7 @@
       <li><b>Pago:</b> la foto de tu comprobante y su referencia. No guardamos datos de tu tarjeta ni de tu cuenta bancaria.</li>
       <li><b>Respuestas a encuestas:</b> si tu especialista te envía una encuesta, tus respuestas, que pueden incluir información sobre cómo te sientes o tu salud.</li>
       <li><b>Opiniones:</b> tu calificación y comentario, que se publican solo con tu primer nombre y la inicial de tu apellido.</li>
+      <li><b>Recomendaciones:</b> si recomiendas a un especialista desde su perfil, el nombre que escribas, si eres paciente, familiar o colega, y tu texto. Solo se publican si el especialista decide mostrarlas, y puede ocultarlas o eliminarlas. No escribas datos de salud. Para pedir que se borre la tuya, escribe a tu especialista o al contacto de abajo.</li>
       <li><b>Talleres y conferencias:</b> tu nombre, teléfono, correo y si confirmaste tu asistencia.</li>
     </ul>
     <p>Si usas "Cerca de mí" en el buscador, tu ubicación se usa solo en tu dispositivo para ordenar resultados: no la guardamos.</p>
@@ -72,6 +73,7 @@
       <li>Que tu especialista te envíe encuestas y vea tus respuestas.</li>
       <li>Registrarte en talleres, conferencias o grupos de apoyo y enviarte el acceso.</li>
       <li>Enviarte recordatorios y pedirte tu opinión sobre la cita.</li>
+      <li>Publicar en el perfil del especialista la recomendación que nos envíes, si él o ella la aprueba.</li>
       <li>Atender aclaraciones, quejas y la seguridad de la plataforma.</li>
     </ul>
     <h3>Finalidades adicionales</h3>
@@ -172,7 +174,7 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-t]')
   document.getElementById('resp-e').innerHTML = resp;
   document.getElementById('resp-p').innerHTML = `<b>Encargado (la plataforma): ${esc(owner)}</b>${d.address ? esc(d.address) + '<br>' : ''}${mail ? `Contacto: ${/@/.test(mail) ? `<a href="mailto:${esc(mail)}">${esc(mail)}</a>` : esc(mail)}` : ''}`;
   ['arco-p', 'arco-e'].forEach(id => document.getElementById(id).innerHTML = `<b>${id === 'arco-p' ? 'Si no logras contactar a tu especialista' : 'Para ejercer tus derechos'}</b>${mail ? (/@/.test(mail) ? `<a href="mailto:${esc(mail)}?subject=${encodeURIComponent('Derechos ARCO')}">${esc(mail)}</a>` : esc(mail)) : 'Escríbenos por los medios de contacto publicados en la plataforma.'}`);
-  document.getElementById('upd').textContent = 'Última actualización: ' + new Date((d.updated || '2026-11-23') + 'T12:00:00Z').toLocaleDateString('es-MX', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' });
+  document.getElementById('upd').textContent = 'Última actualización: ' + new Date((d.updated || '2026-12-15') + 'T12:00:00Z').toLocaleDateString('es-MX', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' });
 })();
 })();
 </script>

@@ -126,6 +126,33 @@ async function handle(event: string, appointmentId: string) {
   }
 }
 
+// Nueva recomendación desde el link del especialista: le avisamos para que la publique, la oculte o la elimine.
+const REL: Record<string, string> = { paciente: 'Paciente', familiar: 'Familiar de un paciente', colega: 'Colega', otro: 'Otro' };
+async function handleRecommendation(id: string) {
+  const { data: r } = await db.from('recommendations').select('*').eq('id', id).maybeSingle();
+  if (!r) return;
+  const { data: p } = await db.from('profiles').select('id,full_name,whatsapp,notify_email').eq('id', r.psychologist_id).single();
+  const { data: u } = await db.auth.admin.getUserById(r.psychologist_id);
+  const psyEmail = p?.notify_email ? u?.user?.email || null : null;
+  const url = `${SITE}panel.html#opiniones`, pending = r.status === 'pending';
+  const short = r.body.length > 140 ? r.body.slice(0, 140) + '…' : r.body;
+  const intro = pending
+    ? `${esc(r.author)} te dejó una recomendación. No se publica hasta que tú la apruebes; también puedes ocultarla o eliminarla.`
+    : `${esc(r.author)} te dejó una recomendación y ya se ve en tu perfil (tienes activada la publicación automática). Puedes ocultarla o eliminarla cuando quieras.`;
+  const html = layout('Tienes una nueva recomendación', intro, [['De', esc(r.author)], ['Relación', esc(REL[r.relation] || r.relation)], ['Recomendación', esc(short)]],
+    [pending ? 'Revisar y publicar' : 'Ver mis recomendaciones', url]);
+  const m = psyEmail ? await sendEmail(psyEmail, `Nueva recomendación de ${r.author}`, html) : { status: 'skipped', detail: 'Avisos por correo desactivados' };
+  await db.from('notifications').insert({ psychologist_id: r.psychologist_id, event: 'recommendation', recipient: 'psychologist', to_address: psyEmail, status: m.status, detail: m.detail });
+  const { data: st } = await db.from('professional_settings').select('wa_phone,callmebot_key').eq('user_id', r.psychologist_id).maybeSingle();
+  const phone = st?.wa_phone || p?.whatsapp;
+  if (st?.callmebot_key && phone) {
+    let ok = false;
+    try { ok = await whatsappPsy(phone, st.callmebot_key, `MiConsulta: ${r.author} te dejó una recomendación${pending ? '. Revísala para publicarla' : ''}: "${short}" ${url}`); } catch (_) { ok = false; }
+    await db.from('notifications').insert({ psychologist_id: r.psychologist_id, event: 'recommendation', recipient: 'psychologist', channel: 'whatsapp',
+      to_address: phone, status: ok ? 'sent' : 'failed', detail: ok ? null : 'CallMeBot no respondió' });
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ ok: false }, 405);
   const { data: ok } = await db.rpc('notify_secret_ok', { p: req.headers.get('x-notify-secret') || '' });
@@ -151,6 +178,11 @@ Deno.serve(async (req) => {
         await handle('review_request', a.id);
       }
       return json({ ok: true, reminders: (due || []).length, reviews: (done || []).length });
+    }
+    if (body.event === 'recommendation') {
+      if (typeof body.recommendation_id !== 'string') return json({ ok: false, error: 'recommendation_id' }, 400);
+      await handleRecommendation(body.recommendation_id);
+      return json({ ok: true });
     }
     if (typeof body.appointment_id !== 'string') return json({ ok: false, error: 'appointment_id' }, 400);
     await handle(String(body.event), body.appointment_id);

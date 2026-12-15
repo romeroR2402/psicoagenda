@@ -107,6 +107,12 @@ Inspirado en lo que más le critican a Doctoralia (ver `investigacion/doctoralia
 - **Opiniones verificadas** (`reviews`): solo quien tuvo cita confirmada opina, desde su link de cita, una vez por cita.
   Se publican todas las calificaciones; el especialista responde en **Opiniones** de su panel pero no puede borrarlas.
   El administrador puede ocultar una opinión ofensiva dando el motivo. Al día siguiente de la cita se pide la opinión por correo.
+- **Recomendaciones** (`recommendations`): distintas de las opiniones. Cualquiera con el link del perfil puede recomendar
+  (`perfil.html?p=slug#recomendar` abre el formulario), sin cita. Se avisa al especialista por correo y WhatsApp (`notify`, evento
+  `recommendation`) y él decide en **Opiniones → Recomendaciones**: publicar, ocultar, volver a mostrar o eliminar
+  (`set_recommendation`). Por defecto quedan *por revisar*; con `professional_settings.recs_auto` se publican solas.
+  En el perfil se aclara que el especialista elige cuáles se muestran. Límite: 20 por especialista al día y sin textos repetidos.
+  Funciones públicas: `submit_recommendation` (pide consentimiento) y `public_recommendations` (solo publicadas).
 - **Cambiar de horario** desde `cita.html`, hasta el plazo que fije el especialista (Mi perfil → "Puedes cambiar o cancelar hasta"). El pago se conserva.
 - **Política de cancelación** visible antes de agendar y en la cita.
 - **Cédula verificada**: el administrador la marca en el detalle del especialista; si cambia la cédula, vuelve a revisión.
@@ -194,6 +200,9 @@ y en el menú de la cuenta del especialista.
 - Los comprobantes de pago están en un bucket privado. Las claves de servicios viven solo en los secretos de Supabase.
 - Los enlaces que guardan los especialistas (mapa, conferencia en línea, fotos) solo pueden ser `https://`, y quien no ha
   iniciado sesión no puede escribir en ninguna tabla: los pacientes solo agendan, pagan u opinan con su link (funciones con token).
+- Recomendaciones: el público solo puede enviarlas con `submit_recommendation` (consentimiento, límites de largo y 20 al día)
+  y leer las publicadas con `public_recommendations`. La tabla `recommendations` no se lee desde la API pública; solo el dueño
+  la ve y la cambia con `set_recommendation` (bloqueada para quien no inició sesión).
 - Para revisar la seguridad usa el skill `seguridad` (`.claude/skills/seguridad/SKILL.md`).
 - Última auditoría: 25 nov 2026 (sin fugas; se cerró el riesgo de enlaces maliciosos).
 
