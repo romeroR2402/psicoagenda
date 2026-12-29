@@ -254,3 +254,10 @@ en línea queda oculta (`agenda_hidden = true`).
 - El link se copia en **Ubicaciones** y se manda por WhatsApp desde la ficha del paciente ("Enviar link para agendar").
 - Si todas sus ubicaciones son privadas, el perfil dice "Agenda solo por invitación" con botón de WhatsApp.
 - Quien ya tiene cita puede reagendar a cualquier horario de su especialista (`reschedule_slots` con el token de su cita).
+
+## Ubicar consultorios en el mapa
+- OpenStreetMap (Nominatim) rechaza las búsquedas que hace el servidor de Supabase (403), así que la dirección se busca **desde el
+  navegador del especialista** al tocar "Buscar en el mapa" o al guardar la ubicación (`findAddr` y `zoneOf` en `panel.html`).
+- Se prueban versiones cada vez más simples de la dirección (sin "Local", "planta alta", "esq.", "C.P.", etc.), una por segundo.
+- Si no se encuentra, el especialista pega el enlace de Google Maps (función `maps-link`) o toca el mapa. La función `geocode`
+  del servidor queda como respaldo por si el servicio vuelve a aceptarla.

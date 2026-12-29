@@ -1195,19 +1195,40 @@ function setPin(lat, lng, zoom, auto) {
   const t = document.getElementById('lc-pin'); if (t) t.textContent = 'Ubicación marcada. Puedes arrastrar el marcador para ajustarla.';
   fillZone(lat, lng, auto);
 }
+// Búsqueda de direcciones con OpenStreetMap DESDE EL NAVEGADOR del especialista: el servicio rechaza las búsquedas
+// que hace el servidor (Supabase), pero no las de cada navegador. Se prueban versiones cada vez más simples de la dirección.
+const NOM = 'https://nominatim.openstreetmap.org/';
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const cleanAddr = a => String(a || '').replace(/\([^)]*\)/g, ' ').split(',').map(x => x.trim())
+  .filter(x => x && !/^(local|loc\.|planta|piso|consultorio|cons\.|int\.?|interior|depto|departamento|despacho|esq\.?|esquina|entre|torre|edificio|edif\.|plaza|u\.?\s?h\.?|c\.?\s?p\.?)\b/i.test(x)).join(', ');
+async function findAddr(addr, city) {
+  const c = cleanAddr(addr), tries = [[addr, city], [c, city], [c.split(',').slice(0, 2).join(','), city], [c.split(',')[0], city]]
+    .map(x => x.filter(Boolean).join(', ')).filter((q, i, a) => q && a.indexOf(q) === i);
+  for (const q of tries) {
+    try {
+      const r = await fetch(NOM + 'search?format=jsonv2&limit=1&countrycodes=mx&accept-language=es&q=' + encodeURIComponent(q + ', México'));
+      if (r.ok) { const j = await r.json(); if (j.length) return { lat: +j[0].lat, lng: +j[0].lon }; }
+    } catch (e) { /* se intenta la siguiente versión */ }
+    await wait(1100); // máximo una consulta por segundo (regla del servicio)
+  }
+  return null;
+}
+async function zoneOf(lat, lng) {
+  const rev = async z => (await fetch(`${NOM}reverse?format=jsonv2&zoom=${z}&addressdetails=1&accept-language=es&lat=${lat}&lon=${lng}`)).json();
+  const j = await rev(18), a = j.address || {}, st = a.state || '';
+  let d = a.borough || a.city_district || a.municipality || a.county || '';
+  // En la Ciudad de México a veces la dirección no trae la alcaldía: se pregunta a nivel de alcaldía
+  if (!d || d === st) { await wait(1100); const k = await rev(10), b = k.address || {}; d = b.borough || b.city_district || b.municipality || b.county || (k.name !== st ? k.name : '') || a.city || a.town || ''; }
+  if (d === st) d = '';
+  return { state: st, district: d.replace(/^(Alcaldía|Municipio( de)?|Delegación)\s+/i, '') };
+}
 // Estado y alcaldía/municipio a partir del punto en el mapa (se pueden corregir a mano)
 let zoneT;
 function fillZone(lat, lng, auto) {
   if (auto) return; clearTimeout(zoneT);
   zoneT = setTimeout(async () => {
     try {
-      const rev = async z => (await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=${z}&addressdetails=1&accept-language=es&lat=${lat}&lon=${lng}`)).json();
-      const j = await rev(18), a = j.address || {}, st = a.state || '';
-      let d = a.borough || a.city_district || a.municipality || a.county || '';
-      // En la Ciudad de México a veces la dirección no trae la alcaldía: se pregunta a nivel de alcaldía
-      if (!d || d === st) { await new Promise(r => setTimeout(r, 1100)); const k = await rev(10), b = k.address || {}; d = b.borough || b.city_district || b.municipality || b.county || (k.name !== st ? k.name : '') || a.city || a.town || ''; }
-      if (d === st) d = '';
-      d = d.replace(/^(Alcaldía|Municipio( de)?|Delegación)\s+/i, '');
+      const { state: st, district: d } = await zoneOf(lat, lng);
       const se = document.getElementById('lc-state'), di = document.getElementById('lc-district');
       if (se && st) se.value = st; if (di && d) di.value = d;
     } catch (e) { /* si falla, se calcula al guardar */ }
@@ -1240,12 +1261,9 @@ async function geocode(btn) {
   const q = [val('lc-addr'), val('lc-city'), 'México'].filter(Boolean).join(', ');
   if (!val('lc-addr') && !val('lc-city')) return setErr('lc-err', 'Escribe la dirección y la ciudad primero.');
   busy(btn, true, 'Buscando…');
-  try {
-    const r = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=mx&accept-language=es&q=' + encodeURIComponent(q));
-    const j = await r.json(); busy(btn, false);
-    if (!j.length) return setErr('lc-err', 'No encontramos esa dirección. Ubícala tocando el mapa.');
-    setErr('lc-err', ''); setPin(+j[0].lat, +j[0].lon, 17);
-  } catch (e) { busy(btn, false); setErr('lc-err', 'No se pudo buscar la dirección. Ubícala tocando el mapa.'); }
+  const hit = await findAddr(val('lc-addr'), val('lc-city')); busy(btn, false);
+  if (!hit) return setErr('lc-err', 'No encontramos esa dirección. Pega el enlace de Google Maps o ubícala tocando el mapa.');
+  setErr('lc-err', ''); setPin(hit.lat, hit.lng, 17); fillZone(hit.lat, hit.lng);
 }
 
 async function saveLoc(id, btn) {
@@ -1261,12 +1279,19 @@ async function saveLoc(id, btn) {
   if (kind === 'presencial' && !LM.touched && LM.orig && (row.address !== (LM.orig.address || null) || row.city !== (LM.orig.city || null))) { row.lat = null; row.lng = null; }
   if (row.name.length < 2) return setErr('lc-err', 'Escribe un nombre para la ubicación.');
   if (kind === 'presencial' && !row.city) return setErr('lc-err', 'Escribe la ciudad: así te encuentran en el buscador.');
+  if (kind === 'presencial' && row.lat == null && (row.address || row.city)) {
+    busy(btn, true, 'Ubicando en el mapa…');
+    const hit = await findAddr(row.address, row.city);
+    if (hit) { row.lat = hit.lat; row.lng = hit.lng;
+      if (!row.state || !row.district) { try { const z = await zoneOf(hit.lat, hit.lng); row.state = row.state || z.state || null; row.district = row.district || z.district || null; } catch (e) {} } }
+    busy(btn, false);
+  }
   busy(btn, true);
   const { data, error } = await (id ? sb.from('locations').update(row).eq('id', id) : sb.from('locations').insert(row)).select().single();
   busy(btn, false);
   if (error) return setErr('lc-err', 'No se pudo guardar.');
   S.locations = id ? S.locations.map(l => l.id === id ? data : l) : [...S.locations, data];
-  closeModal(); render(); toast(data.kind === 'presencial' && data.lat == null ? 'Ubicación guardada. Se marcará en el mapa automáticamente en unos segundos.' : 'Ubicación guardada');
+  closeModal(); render(); toast(data.kind === 'presencial' && data.lat == null ? 'Ubicación guardada, pero no encontramos la dirección en el mapa. Edítala y pega el enlace de Google Maps o toca el mapa para marcarla.' : 'Ubicación guardada');
   if (data.kind === 'presencial' && data.lat == null) setTimeout(async () => { const r = await sb.from('locations').select('*').eq('id', data.id).single(); if (r.data) { S.locations = S.locations.map(l => l.id === data.id ? r.data : l); if (S.view === 'ubicaciones') render(); } }, 15000);
 }
 
