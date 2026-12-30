@@ -116,6 +116,8 @@
 .switch input:checked+span{background:var(--accent)}.switch input:checked+span::after{transform:translateX(22px)}
 .switch input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
 .inv-card{margin-bottom:16px;border-left:4px solid #f5a623}
+.meet-l{display:flex;gap:6px;align-items:center;flex-wrap:wrap;color:var(--ink)}
+.btn.wa{background:#25d366;color:#fff;border-color:transparent}
 .tour-shade{position:fixed;z-index:70;border-radius:12px;box-shadow:0 0 0 9999px rgba(11,53,88,.55),0 0 0 3px var(--accent);pointer-events:none;transition:all .25s ease}
 .tour-shade.full{inset:0;border-radius:0;box-shadow:none;background:rgba(11,53,88,.55)}
 .tour-card{position:fixed;z-index:71;width:min(340px,calc(100vw - 24px));background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;box-shadow:var(--shadow-l);animation:up .2s ease-out}
@@ -320,6 +322,7 @@ async function loadAll() {
     ]);
     S.locations = l.data || []; S.schedules = s.data || []; S.timeOff = t.data || []; S.appts = a.data || []; apptChanges(S.appts); startLive(); invKey(); setTimeout(soonCheck, 1500);
     S.clients = c.data || []; S.surveys = sv.data || []; S.links = lk.data || []; S.notes = nt.data || [];
+    sb.from('location_links').select('*').then(r => { S.locLinks = r.data || []; });
     S.events = ev.data || []; S.attendees = at.data || []; S.psettings = ps.data || null; S.reviews = rv.data || []; S.recs = rc.data || [];
     S.week = null;
   }
@@ -453,7 +456,7 @@ function soonCheck() {
     if (left > mins * 60e3 || left < -10 * 60e3 || seenKey('soon_' + a.id)) continue;
     const m = Math.max(0, Math.round(left / 60e3)), loc = S.locations.find(l => l.id === a.location_id), first = a.patient_name.split(' ')[0];
     const where = a.mode === 'en_linea' ? 'en línea' : loc ? 'en ' + loc.name : 'presencial';
-    const msg = `Hola ${first}, soy ${S.profile.full_name}. Te recuerdo que nuestra sesión empieza ${m ? `en ${m} minutos` : 'ahora'} (${fmtTime(a.starts_at, tz())}).${a.mode === 'en_linea' ? ' Te escribo por aquí para conectarnos.' : ' Te espero.'}`;
+    const msg = `Hola ${first}, soy ${S.profile.full_name}. Te recuerdo que nuestra sesión empieza ${m ? `en ${m} minutos` : 'ahora'} (${fmtTime(a.starts_at, tz())}).${a.mode === 'en_linea' ? (meetOf(a).url ? ' Entra aquí a la videollamada: ' + meetOf(a).url : meetOf(a).via === 'whatsapp' ? ' Te marco por videollamada de WhatsApp.' : ' Te escribo por aquí para conectarnos.') : ' Te espero.'}`;
     notifyAlert('soon', m ? `Tu sesión con ${a.patient_name} empieza en ${m} min` : `Tu sesión con ${a.patient_name} empieza ahora`,
       `${fmtTime(a.starts_at, tz())} · ${where}${a.patient_phone ? '' : ' · Sin teléfono del paciente'}`, patientWa(a, msg) + '<a class="btn neu sm" href="#citas">Ver cita</a>');
   }
@@ -982,7 +985,30 @@ function apptCard(a) {
     <div class="meta"><span>${ic(a.mode === 'en_linea' ? 'video' : 'pin', 14)}${MODE[a.mode]}${loc ? ' · ' + esc(loc.name) : ''}</span><span>${ic('phone', 14)}${esc(a.patient_phone)}</span>${a.patient_email ? `<span>${esc(a.patient_email)}</span>` : ''}</div>
     ${a.patient_note ? `<p class="small" style="margin:0"><span class="muted">${a.source === 'manual' ? 'Nota' : 'Nota del paciente'}:</span> ${esc(a.patient_note)}</p>` : ''}
     ${a.receipt_path ? `<button class="btn calm sm" style="align-self:flex-start" data-a="receipt" data-id="${a.id}">${ic('pay', 14)} Ver comprobante${a.payment_ref ? ' · ' + esc(a.payment_ref) : ''}</button>` : ''}
+    ${a.mode === 'en_linea' ? meetLine(a) : ''}
     ${acts ? `<div class="acts">${acts}</div>` : ''}</article>`;
+}
+// Videollamada de una cita en línea: por WhatsApp o con link (de la cita o el fijo de la sala)
+function meetOf(a) {
+  const loc = S.locations.find(l => l.id === a.location_id), fixed = ((S.locLinks || []).find(x => x.location_id === a.location_id) || {}).online_url;
+  const url = a.meeting_url || fixed || null;
+  return { via: url ? 'link' : (loc?.online_via || 'link'), url, own: !!a.meeting_url };
+}
+function meetLine(a) {
+  const m = meetOf(a), open = !['rejected', 'cancelled'].includes(a.status) && new Date(a.ends_at) > new Date();
+  const txt = m.via === 'whatsapp' ? `${ic('phone', 14)} Videollamada por WhatsApp: tú le marcas al ${esc(a.patient_phone)}`
+    : m.url ? `${ic('video', 14)} <a href="${esc(m.url)}" target="_blank" rel="noopener">Link de la videollamada</a>` : `${ic('video', 14)} <span class="muted">Aún sin link de videollamada</span>`;
+  return `<div class="meet-l small">${txt}${open ? ` <button class="link" data-a="meetForm" data-id="${a.id}">${m.own ? 'Cambiar link' : 'Poner link'}</button>` : ''}</div>`;
+}
+function meetForm(id) {
+  const a = S.appts.find(x => x.id === id); if (!a) return;
+  const m = meetOf(a), first = a.patient_name.split(' ')[0];
+  openModal(`<h3>Videollamada con ${esc(first)}</h3><p class="sub">${fmtDay(a.starts_at, tz())} · ${fmtTime(a.starts_at, tz())}</p><div class="form">
+    <label class="field"><span>Link de la videollamada para esta cita</span><input id="mt-url" value="${esc(a.meeting_url || '')}" placeholder="https://meet.google.com/… o https://zoom.us/j/…">
+      <small class="muted">Déjalo vacío para usar ${m.via === 'whatsapp' && !m.own ? 'videollamada por WhatsApp' : 'el link fijo de tu sala (si tienes)'}. Tu paciente lo ve en su link de cita cuando la cita está confirmada.</small></label>
+    <p class="err" id="mt-err"></p>
+    <div class="acts"><button class="btn pri" data-a="meetSave" data-id="${a.id}">Guardar</button>
+      ${a.patient_phone ? `<a class="btn wa" href="${esc(waLink(a.patient_phone, `Hola ${first}, soy ${S.profile.full_name}. ${m.url ? 'Este es el link de nuestra videollamada: ' + m.url : 'Te marco por videollamada de WhatsApp a la hora de tu cita.'}`))}" target="_blank" rel="noopener">${ic('phone', 15)} Mandárselo por WhatsApp</a>` : ''}</div></div>`);
 }
 
 /* Agregar a mano una cita que ya se tenía (por teléfono, en persona, etc.) */
@@ -1173,6 +1199,12 @@ function locForm(id) {
     <label class="field"><span>Tipo</span><select id="lc-kind"><option value="presencial" ${l.kind === 'presencial' ? 'selected' : ''}>Consultorio presencial</option><option value="en_linea" ${l.kind === 'en_linea' ? 'selected' : ''}>En línea (videollamada)</option></select></label>
     <label class="field"><span>Nombre</span><input id="lc-name" value="${esc(l.name || '')}" placeholder="Ej. Consultorio Roma Norte"></label>
     <label class="check"><input type="checkbox" id="lc-private" ${l.is_private ? 'checked' : ''}> Agenda privada: sus horarios solo los ven los pacientes a quienes mandes tu link de invitación</label>
+    <div class="stack" id="lc-online" style="gap:8px" ${l.kind === 'en_linea' ? '' : 'hidden'}>
+      <div class="field"><span>¿Cómo das la consulta en línea?</span>
+        <label class="check"><input type="radio" name="lc-via" value="whatsapp" ${l.online_via === 'whatsapp' ? 'checked' : ''}> Videollamada por WhatsApp (tú le marcas al paciente)</label>
+        <label class="check"><input type="radio" name="lc-via" value="link" ${l.online_via !== 'whatsapp' ? 'checked' : ''}> Con un link (Zoom, Google Meet, Teams…)</label></div>
+      <label class="field"><span>Link fijo de tu sala (opcional)</span><input id="lc-ourl" value="${esc(((S.locLinks || []).find(x => x.location_id === l.id) || {}).online_url || '')}" placeholder="https://meet.google.com/…">
+        <small class="muted">Si siempre usas la misma sala, ponla aquí y les llega a todos tus pacientes confirmados. También puedes poner un link distinto en cada cita.</small></label></div>
     <label class="field"><span>Dirección</span><input id="lc-addr" value="${esc(l.address || '')}" placeholder="Calle, número, colonia"></label>
     <label class="field"><span>Ciudad</span><input id="lc-city" value="${esc(l.city || '')}" placeholder="Ej. Ciudad de México"></label>
     <div class="row2" id="lc-zone" ${l.kind === 'en_linea' ? 'hidden' : ''}><label class="field"><span>Estado</span><input id="lc-state" value="${esc(l.state || '')}" placeholder="Se llena al ubicarlo en el mapa"></label>
@@ -1270,7 +1302,10 @@ async function saveLoc(id, btn) {
   const kind = val('lc-kind'), row = { kind, name: val('lc-name'), address: kind === 'presencial' ? val('lc-addr') || null : null, city: kind === 'presencial' ? val('lc-city') || null : null,
     lat: kind === 'presencial' ? LM.lat : null, lng: kind === 'presencial' ? LM.lng : null,
     state: kind === 'presencial' ? val('lc-state') || null : null, district: kind === 'presencial' ? val('lc-district') || null : null,
-    is_private: document.getElementById('lc-private').checked };
+    is_private: document.getElementById('lc-private').checked,
+    online_via: kind === 'en_linea' ? (document.querySelector('input[name="lc-via"]:checked')?.value || 'link') : 'link' };
+  const ourl = kind === 'en_linea' ? val('lc-ourl') : '';
+  if (ourl && !/^https:\/\/\S+$/i.test(ourl)) return setErr('lc-err', 'El link de la sala debe empezar con https://');
   const gm = kind === 'presencial' ? val('lc-gmaps') : '';
   if (gm && !PA.MAPS_RE.test(gm)) return setErr('lc-err', 'El enlace de Google Maps no es válido.');
   row.maps_url = gm || null;
@@ -1291,6 +1326,11 @@ async function saveLoc(id, btn) {
   busy(btn, false);
   if (error) return setErr('lc-err', 'No se pudo guardar.');
   S.locations = id ? S.locations.map(l => l.id === id ? data : l) : [...S.locations, data];
+  if (data.kind === 'en_linea') {
+    if (ourl) await sb.from('location_links').upsert({ location_id: data.id, online_url: ourl, updated_at: new Date().toISOString() });
+    else await sb.from('location_links').delete().eq('location_id', data.id);
+    S.locLinks = [...(S.locLinks || []).filter(x => x.location_id !== data.id), ...(ourl ? [{ location_id: data.id, online_url: ourl }] : [])];
+  }
   closeModal(); render(); toast(data.kind === 'presencial' && data.lat == null ? 'Ubicación guardada, pero no encontramos la dirección en el mapa. Edítala y pega el enlace de Google Maps o toca el mapa para marcarla.' : 'Ubicación guardada');
   if (data.kind === 'presencial' && data.lat == null) setTimeout(async () => { const r = await sb.from('locations').select('*').eq('id', data.id).single(); if (r.data) { S.locations = S.locations.map(l => l.id === data.id ? r.data : l); if (S.view === 'ubicaciones') render(); } }, 15000);
 }
@@ -1839,6 +1879,7 @@ document.addEventListener('change', e => {
     refreshTopics();
   }
   if (e.target.id === 'ma-client') document.getElementById('ma-new').hidden = !!e.target.value;
+  if (e.target.id === 'lc-kind') document.getElementById('lc-online').hidden = e.target.value !== 'en_linea';
   if (e.target.id === 'lc-kind') { document.getElementById('lc-mapwrap').hidden = document.getElementById('lc-zone').hidden = e.target.value !== 'presencial'; if (LM.map) setTimeout(() => LM.map.invalidateSize(), 50); }
 });
 document.addEventListener('keydown', e => {
@@ -1887,6 +1928,16 @@ document.addEventListener('click', async e => {
     case 'saveProfile': saveProfile(el); break;
     case 'manualForm': manualForm(); break;
     case 'planModal': closeModal(); planModal(); break;
+    case 'meetForm': meetForm(d.id); break;
+    case 'meetSave': {
+      const url = val('mt-url') || null;
+      if (url && !/^https:\/\/\S+$/i.test(url)) return setErr('mt-err', 'El link debe empezar con https://');
+      busy(el, true);
+      const { data, error } = await sb.from('appointments').update({ meeting_url: url }).eq('id', d.id).select().single();
+      busy(el, false);
+      if (error) return setErr('mt-err', 'No se pudo guardar.');
+      S.appts = S.appts.map(x => x.id === d.id ? data : x); closeModal(); render(); toast(url ? 'Link guardado: tu paciente lo verá en su cita.' : 'Listo: se usa la forma de tu sala en línea.'); break;
+    }
     case 'saveMode': {
       const mode = document.querySelector('input[name="bk-mode"]:checked')?.value || 'agenda';
       const patch = { booking_mode: mode === 'texto' ? 'texto' : 'agenda', agenda_hidden: mode !== 'agenda' };

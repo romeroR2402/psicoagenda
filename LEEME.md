@@ -261,3 +261,11 @@ en línea queda oculta (`agenda_hidden = true`).
 - Se prueban versiones cada vez más simples de la dirección (sin "Local", "planta alta", "esq.", "C.P.", etc.), una por segundo.
 - Si no se encuentra, el especialista pega el enlace de Google Maps (función `maps-link`) o toca el mapa. La función `geocode`
   del servidor queda como respaldo por si el servicio vuelve a aceptarla.
+
+## Videollamadas (consulta en línea)
+- Cada ubicación "En línea" define cómo se da la consulta (`locations.online_via`): **videollamada por WhatsApp** (el especialista
+  le marca al paciente) o **con link** (Zoom, Meet, Teams). El link fijo de la sala es privado (`location_links`, solo el dueño).
+- Cada cita en línea puede llevar su propio link (`appointments.meeting_url`): en Citas, "Poner link" / "Cambiar link", con botón
+  para mandárselo al paciente por WhatsApp.
+- El paciente lo ve en su link de cita (`get_appointment` → `meeting`): el botón "Entrar a la videollamada" solo con la cita
+  confirmada, o el aviso de que le harán videollamada por WhatsApp. El aviso de "sesión por empezar" incluye el link.
