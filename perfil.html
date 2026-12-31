@@ -69,6 +69,17 @@
 .vbadge{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;color:var(--ok);background:var(--ok-soft);padding:3px 9px;border-radius:999px}
 .vbadge.warn{color:var(--bad);background:var(--bad-soft)}
 .rbadge{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;color:var(--muted);background:var(--pebble);padding:3px 9px;border-radius:999px}
+.rc-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.rc-head h3{display:flex;align-items:center;gap:8px;margin:0}
+.rc-count{font-size:13px;font-weight:800;color:var(--accent);background:var(--accent-soft);border-radius:999px;padding:2px 10px}
+.rc-list{display:grid;gap:12px;margin-top:16px}
+.rc-item{border:1px solid var(--line);border-radius:16px;padding:16px 18px;background:var(--bg)}
+.rc-who{display:flex;gap:12px;align-items:center}
+.rc-av{width:42px;height:42px;font-size:15px;flex:none}
+.rc-meta{min-width:0}.rc-meta b{display:block;font-size:15.5px;color:var(--ink)}
+.rc-meta small{display:flex;align-items:center;gap:6px;flex-wrap:wrap;color:var(--muted);font-size:12.5px;margin-top:3px}
+.rc-quote{position:relative;margin:14px 0 0;padding:2px 0 2px 16px;border-left:3px solid var(--accent);font-size:15.5px;line-height:1.65;color:var(--ink)}
+.rc-more{margin-top:8px;font-weight:700;color:var(--accent);font-size:14px}
 .rec-form{display:grid;gap:12px;margin-top:14px;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--pebble)}
 .rec-ok{margin-top:14px;padding:14px;border-radius:12px;background:var(--ok-soft);color:var(--ink);font-size:14px}
 .rv-reply{margin-top:10px;background:var(--pebble);border-radius:10px;padding:10px 12px;font-size:13.5px}
@@ -109,7 +120,7 @@ if (!SITE) { try { sessionStorage.removeItem('mc_sitio'); } catch (e) {} } else 
 const SQ = PA.siteQS(SITE);
 // Link de invitación (?inv=...): deja ver los horarios de las ubicaciones con agenda privada. Se recuerda en esta pestaña.
 const INV = (() => { const k = QP.get('inv'); try { if (k) sessionStorage.setItem('mc_inv_' + slug, k); return k || sessionStorage.getItem('mc_inv_' + slug) || null; } catch (e) { return k; } })();
-let P = null, slots = [], byDay = {}, B = { loc: null, day: null, slot: null }, RV = null, rvAll = false, RC = null, rcAll = false, rcForm = location.hash === '#recomendar', rcDone = '';
+let P = null, slots = [], byDay = {}, B = { loc: null, day: null, slot: null }, RV = null, rvAll = false, RC = null, rcAll = false, rcForm = location.hash === '#recomendar', rcDone = '', RCX = new Set();
 const STAR = n => `<svg viewBox="0 0 24 24" width="${n}" height="${n}" fill="currentColor" aria-hidden="true"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg>`;
 const starsI = (r, n = 16) => `<span class="stars-i" aria-label="${r} de 5">${[1, 2, 3, 4, 5].map(i => `<span class="${i <= Math.round(r) ? '' : 'off'}">${STAR(n)}</span>`).join('')}</span>`;
 const hoursTxt = h => h >= 24 && h % 24 === 0 ? `${h / 24} día${h / 24 > 1 ? 's' : ''}` : `${h} hora${h === 1 ? '' : 's'}`;
@@ -132,7 +143,7 @@ async function load() {
   render();
   sb.rpc('public_events', { p_psych: P.id }).then(({ data }) => { if (data && data.length) renderEvents(data); });
   sb.rpc('public_reviews', { p_psych: P.id }).then(({ data }) => { RV = data; renderReviews(); });
-  sb.rpc('public_recommendations', { p_psych: P.id }).then(({ data }) => { RC = data || []; renderRecs(); if (rcForm) document.getElementById('recs')?.scrollIntoView({ block: 'start' }); });
+  sb.rpc('public_recommendations', { p_psych: P.id }).then(({ data }) => { RC = data || []; renderRecs(); renderReviews(); if (rcForm) document.getElementById('recs')?.scrollIntoView({ block: 'start' }); });
   await loadSlots();
 }
 
@@ -172,6 +183,7 @@ function renderReviews() {
   if (MODS && !MODS.includes('opiniones')) { el.remove(); top?.remove(); return; }
   if (top) top.innerHTML = RV.count ? `<a class="rating-l" href="#reviews">${starsI(RV.avg, 15)} ${RV.avg} · ${RV.count} ${RV.count === 1 ? 'opinión' : 'opiniones'}</a>` : '<span class="muted small">Aún sin opiniones</span>';
   const first = P.full_name.split(' ')[0];
+  el.hidden = !RV.count && !!(RC && RC.length);
   if (!RV.count) { el.innerHTML = `<h3>Opiniones</h3><p class="muted" style="margin:8px 0 0">${esc(first)} aún no tiene opiniones. ¿Conoces su trabajo? <a href="#recomendar" data-a="rcopen">Déjale una recomendación</a>.</p>`; return; }
   const items = rvAll ? RV.items : RV.items.slice(0, 5);
   el.innerHTML = `<h3>Opiniones de pacientes</h3>
@@ -192,13 +204,17 @@ function renderRecs() {
   if (MODS && !MODS.includes('opiniones')) { el.remove(); return; }
   el.hidden = false;
   const first = P.full_name.split(' ')[0], items = rcAll ? RC : RC.slice(0, 4);
-  el.innerHTML = `<div class="rv-h"><h3>Recomendaciones</h3>${rcForm || rcDone ? '' : `<button class="btn sec sm" data-a="rcopen">Recomendar a ${esc(first)}</button>`}</div>
-    ${RC.length ? `<p class="muted small" style="margin:6px 0 0">${ic('shield', 13)} Las escriben pacientes, familiares o colegas. A diferencia de las opiniones, no requieren cita y ${esc(first)} elige cuáles se muestran.</p>
-      ${items.map(r => `<div class="rv"><div class="rv-h"><b>${esc(r.author)}</b><small>${new Date(r.created_at).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' })}</small></div>
-        <div style="margin-top:6px"><span class="rbadge">${esc(RELS[r.relation] || 'Recomendación')}</span></div>
-        <p class="pre" style="margin:10px 0 0">${esc(r.body)}</p></div>`).join('')}
-      ${RC.length > 4 ? `<button class="btn neu" data-a="rcmore" style="margin-top:6px">${rcAll ? 'Ver menos' : `Ver las ${RC.length} recomendaciones`}</button>` : ''}`
-    : `<p class="muted" style="margin:8px 0 0">${rcDone || rcForm ? '' : `¿Conoces el trabajo de ${esc(first)}? Sé la primera persona en recomendarle.`}</p>`}
+  const LONG = 260, rel = r => RELS[r.relation] || 'Recomendación';
+  el.innerHTML = `<div class="rc-head"><div><h3>Recomendaciones${RC.length ? ` <span class="rc-count">${RC.length}</span>` : ''}</h3>
+      <p class="muted small" style="margin:4px 0 0">${RC.length ? `De pacientes, familiares y colegas de ${esc(first)}` : `¿Conoces el trabajo de ${esc(first)}?`}</p></div>
+      ${rcForm || rcDone ? '' : `<button class="btn sec sm" data-a="rcopen">${ic('star', 15)} Recomendar</button>`}</div>
+    ${RC.length ? `<div class="rc-list">${items.map(r => { const key = r.id || (r.author + '|' + r.created_at), open = RCX.has(key), long = r.body.length > LONG;
+        return `<article class="rc-item"><div class="rc-who">${av(r.author, 'rc-av')}<div class="rc-meta"><b>${esc(r.author)}</b>
+          <small><span class="rbadge">${esc(rel(r))}</span> · ${new Date(r.created_at).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' })}</small></div></div>
+        <blockquote class="rc-quote pre">${esc(long && !open ? r.body.slice(0, LONG).replace(/\s+\S*$/, '') + '…' : r.body)}</blockquote>
+        ${long ? `<button class="link rc-more" data-a="rcx" data-id="${esc(key)}">${open ? 'Leer menos' : 'Leer más'}</button>` : ''}</article>`; }).join('')}</div>
+      ${RC.length > 4 ? `<button class="btn neu" data-a="rcmore" style="margin-top:12px;width:100%">${rcAll ? 'Ver menos' : `Ver las ${RC.length} recomendaciones`}</button>` : ''}`
+    : `<p class="muted" style="margin:10px 0 0">${rcDone || rcForm ? '' : 'Sé la primera persona en recomendarle.'}</p>`}
     ${rcDone ? `<div class="rec-ok">${rcDone}</div>` : ''}
     ${rcForm && !rcDone ? `<form class="rec-form" id="f-rec" novalidate>
       <b>Recomendar a ${esc(P.full_name)}</b>
@@ -328,6 +344,7 @@ document.addEventListener('click', e => {
   const m = e.target.closest('[data-mode]'), d = e.target.closest('[data-day]'), s = e.target.closest('[data-slot]'), sc = e.target.closest('[data-scroll]');
   if (e.target.closest('[data-a="rvmore"]')) { rvAll = !rvAll; renderReviews(); return; }
   if (e.target.closest('[data-a="rcmore"]')) { rcAll = !rcAll; renderRecs(); return; }
+  const rx = e.target.closest('[data-a="rcx"]'); if (rx) { RCX.has(rx.dataset.id) ? RCX.delete(rx.dataset.id) : RCX.add(rx.dataset.id); renderRecs(); return; }
   if (e.target.closest('[data-a="rcopen"]')) { rcForm = true; renderRecs(); document.getElementById('rc-name')?.focus(); return; }
   if (e.target.closest('[data-a="rcclose"]')) { rcForm = false; renderRecs(); return; }
   if (sc) { const row = document.getElementById('days'); row.scrollBy({ left: +sc.dataset.scroll * row.clientWidth * 0.8 }); return; }
