@@ -1699,10 +1699,10 @@ const REC_REL = { paciente: 'Paciente', familiar: 'Familiar de paciente', colega
 const REC_ST = { pending: ['Por revisar', 'p-warn'], published: ['Publicada', 'p-ok'], hidden: ['Oculta', 'p-mute'] };
 const recUrl = () => pageUrl('perfil.html?p=' + encodeURIComponent(S.profile.slug)) + '#recomendar';
 function recsHtml() {
-  const L = [...(S.recs || [])].sort((a, b) => (a.status === 'pending' ? 0 : 1) - (b.status === 'pending' ? 0 : 1)), pend = L.filter(r => r.status === 'pending').length, auto = !!S.psettings?.recs_auto, u = recUrl();
+  const L = [...(S.recs || [])].sort((a, b) => (a.status === 'pending' ? 0 : 1) - (b.status === 'pending' ? 0 : 1)), pend = L.filter(r => r.status === 'pending').length, auto = S.psettings ? S.psettings.recs_auto !== false : true, u = recUrl();
   const msg = `Hola, si te gustó mi atención, ¿me ayudas con una recomendación? Solo toma un minuto: ${u}`;
   return `<div class="title-row" style="margin-top:32px" id="recs"><h2 style="margin:0">Recomendaciones ${pend ? `<span class="pill p-warn">${pend} por revisar</span>` : ''}</h2></div>
-  <div class="note-priv" style="margin-bottom:16px">${ic('shield', 16)} Cualquier persona con tu link puede recomendarte, aunque no tenga cita. Te avisamos por correo y WhatsApp, y <b>tú decides cuáles se ven</b> en tu perfil: puedes publicarlas, ocultarlas, volver a mostrarlas o eliminarlas cuando quieras. En tu perfil se indica que tú eliges cuáles mostrar.</div>
+  <div class="note-priv" style="margin-bottom:16px">${ic('shield', 16)} Cualquier persona con tu link puede recomendarte, aunque no tenga cita. Se publican en tu perfil al momento y te avisamos por correo y WhatsApp. <b>Tú sigues decidiendo</b>: puedes publicarlas, ocultarlas, volver a mostrarlas o eliminarlas cuando quieras. En tu perfil se indica que tú eliges cuáles mostrar.</div>
   <div class="card stack" style="gap:10px;margin-bottom:16px"><b>Pide recomendaciones</b><small class="muted">Comparte este link con tus pacientes o colegas. Abre tu perfil directo en el formulario.</small>
     <div class="acts"><input class="in" id="rec-url" value="${esc(u)}" readonly style="flex:1;min-width:200px"><button class="btn neu sm" data-a="copy" data-u="${esc(u)}" data-el="rec-url">Copiar link</button>
     <a class="btn sec sm" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">${ic('phone', 14)} Compartir por WhatsApp</a></div>
