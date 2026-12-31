@@ -162,7 +162,7 @@ function reviewCard() {
     ${A.review.reply ? `<div class="policy" style="margin-top:12px"><span><b style="color:var(--ink)">Respuesta de ${esc(A.psych_name.split(' ')[0])}:</b> ${esc(A.review.reply)}</span></div>` : ''}
     <p class="muted small" style="margin:10px 0 0">Gracias. Tu opinión está publicada en su perfil y nadie la puede borrar.</p></section>`;
   return `<section class="card" id="opinar"><h2>¿Cómo te fue con ${esc(A.psych_name.split(' ')[0])}?</h2>
-    <p class="muted small" style="margin:4px 0 14px">Solo quienes tuvieron cita pueden opinar. Publicamos todas las calificaciones, también las bajas, y el especialista no puede borrarlas.</p>
+    <p class="muted small" style="margin:4px 0 14px">Publicamos todas las calificaciones, también las bajas, y el especialista no puede borrarlas.</p>
     <div class="form">
       <div class="field"><span>Tu calificación</span><div class="stars" id="rv-stars">${[1, 2, 3, 4, 5].map(i => `<button type="button" data-star="${i}" aria-label="${i} de 5" class="${i <= R.stars ? 'on' : ''}">${STAR()}</button>`).join('')}</div></div>
       <div class="field"><span>¿El especialista se presentó a la cita?</span><div class="yn"><button type="button" data-showed="1" aria-pressed="${R.showed}">Sí</button><button type="button" data-showed="0" aria-pressed="${!R.showed}">No se presentó</button></div></div>

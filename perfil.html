@@ -172,7 +172,7 @@ function renderReviews() {
   if (MODS && !MODS.includes('opiniones')) { el.remove(); top?.remove(); return; }
   if (top) top.innerHTML = RV.count ? `<a class="rating-l" href="#reviews">${starsI(RV.avg, 15)} ${RV.avg} · ${RV.count} ${RV.count === 1 ? 'opinión' : 'opiniones'}</a>` : '<span class="muted small">Aún sin opiniones</span>';
   const first = P.full_name.split(' ')[0];
-  if (!RV.count) { el.innerHTML = `<h3>Opiniones</h3><p class="muted" style="margin:8px 0 0">${esc(first)} aún no tiene opiniones. Solo pueden opinar pacientes que tuvieron una cita confirmada.</p>`; return; }
+  if (!RV.count) { el.innerHTML = `<h3>Opiniones</h3><p class="muted" style="margin:8px 0 0">${esc(first)} aún no tiene opiniones. ¿Conoces su trabajo? <a href="#recomendar" data-a="rcopen">Déjale una recomendación</a>.</p>`; return; }
   const items = rvAll ? RV.items : RV.items.slice(0, 5);
   el.innerHTML = `<h3>Opiniones de pacientes</h3>
     <div class="rv-top"><div class="rv-avg"><b>${RV.avg}</b>${starsI(RV.avg, 18)}<small style="display:block;margin-top:4px">${RV.count} ${RV.count === 1 ? 'opinión' : 'opiniones'}</small></div>
