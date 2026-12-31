@@ -179,7 +179,12 @@ function hoursOf(l) {
 }
 
 function renderReviews() {
-  const el = document.getElementById('reviews'), top = document.getElementById('rating-top'); if (!el || !RV) return;
+  // Las opiniones con estrellas ya no se muestran: solo recomendaciones. Arriba va el total de recomendaciones.
+  const el = document.getElementById('reviews'), top = document.getElementById('rating-top');
+  el?.remove();
+  if (top) top.innerHTML = RC && RC.length && !(MODS && !MODS.includes('opiniones')) ? `<a class="rating-l" href="#recs">${ic('star', 15)} ${RC.length} ${RC.length === 1 ? 'recomendación' : 'recomendaciones'}</a>` : '';
+  return;
+  if (!el || !RV) return;
   if (MODS && !MODS.includes('opiniones')) { el.remove(); top?.remove(); return; }
   if (top) top.innerHTML = RV.count ? `<a class="rating-l" href="#reviews">${starsI(RV.avg, 15)} ${RV.avg} · ${RV.count} ${RV.count === 1 ? 'opinión' : 'opiniones'}</a>` : '<span class="muted small">Aún sin opiniones</span>';
   const first = P.full_name.split(' ')[0];

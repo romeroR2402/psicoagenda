@@ -269,3 +269,9 @@ en línea queda oculta (`agenda_hidden = true`).
   para mandárselo al paciente por WhatsApp.
 - El paciente lo ve en su link de cita (`get_appointment` → `meeting`): el botón "Entrar a la videollamada" solo con la cita
   confirmada, o el aviso de que le harán videollamada por WhatsApp. El aviso de "sesión por empezar" incluye el link.
+
+## Solo recomendaciones (sin opiniones con estrellas)
+- Ya no se muestran ni se piden opiniones con estrellas: el perfil, el buscador y el panel solo muestran **Recomendaciones**
+  (públicas al momento; el especialista puede ocultarlas o eliminarlas). Arriba del perfil sale "N recomendaciones".
+- El link de cita y el correo del día siguiente invitan a dejar una recomendación (`perfil.html?p=slug#recomendar`).
+- Las opiniones antiguas siguen guardadas en `reviews` (no se borraron), solo no se muestran.

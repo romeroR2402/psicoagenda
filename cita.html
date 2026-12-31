@@ -157,6 +157,13 @@ function meetCard() {
       : `<p class="muted" style="margin:6px 0 0">${A.status === 'confirmed' ? `${esc(first)} te compartirá aquí el link antes de tu cita.` : 'El link aparecerá aquí cuando tu cita esté confirmada.'}</p>`}</section>`;
 }
 function reviewCard() {
+  // Ya no se piden opiniones con estrellas: se invita a dejar una recomendación pública
+  const first = A.psych_name.split(' ')[0];
+  return `<section class="card" id="opinar"><h2>¿Cómo te fue con ${esc(first)}?</h2>
+    <p class="muted" style="margin:6px 0 14px">Si te gustó su atención, déjale una recomendación en su perfil. Ayuda a otras personas a encontrarle.</p>
+    <a class="btn pri" href="perfil.html?p=${encodeURIComponent(A.psych_slug)}${SITE ? '&sitio=' + encodeURIComponent(A.psych_slug) : ''}#recomendar">Recomendar a ${esc(first)}</a></section>`;
+}
+function reviewCardOld() {
   if (A.review) return `<section class="card" id="opinar"><h3>Tu opinión</h3><div class="stars" style="margin:10px 0;color:#f5a623">${[1, 2, 3, 4, 5].map(i => `<span style="color:${i <= A.review.rating ? '#f5a623' : 'var(--line)'}">${STAR(20)}</span>`).join('')}</div>
     ${A.review.comment ? `<p class="pre" style="margin:0">${esc(A.review.comment)}</p>` : ''}
     ${A.review.reply ? `<div class="policy" style="margin-top:12px"><span><b style="color:var(--ink)">Respuesta de ${esc(A.psych_name.split(' ')[0])}:</b> ${esc(A.review.reply)}</span></div>` : ''}

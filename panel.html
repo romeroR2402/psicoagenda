@@ -244,7 +244,7 @@ const linkErr = (() => {
 const S = { linkErr, authKnown: false, user: null, recovery: false, authMode: location.hash === '#registro' ? 'signup' : 'login',
   loaded: false, isAdmin: false, profile: null, view: 'inicio', locations: [], schedules: [], timeOff: [], appts: [], clients: [], surveys: [], links: [], notes: [],
   apptTab: 'review', week: null, builder: null, sentIds: null };
-const VIEWS = { inicio: ['Inicio', 'home'], calendario: ['Calendario', 'week'], citas: ['Citas', 'cal'], horario: ['Horario', 'clock'], ubicaciones: ['Ubicaciones', 'pin'], perfil: ['Mi perfil', 'user'], pacientes: ['Pacientes', 'users'], conferencias: ['Talleres y conferencias', 'mic'], encuestas: ['Encuestas', 'form'], opiniones: ['Opiniones', 'star'] };
+const VIEWS = { inicio: ['Inicio', 'home'], calendario: ['Calendario', 'week'], citas: ['Citas', 'cal'], horario: ['Horario', 'clock'], ubicaciones: ['Ubicaciones', 'pin'], perfil: ['Mi perfil', 'user'], pacientes: ['Pacientes', 'users'], conferencias: ['Talleres y conferencias', 'mic'], encuestas: ['Encuestas', 'form'], opiniones: ['Recomendaciones', 'star'] };
 // Temas sugeridos según la especialidad (la tanatología se detalla por tipo de duelo)
 // Módulos que se venden por paquete (tabla plan_tiers). Las cuentas anteriores a los paquetes (tier 'completo') tienen todo.
 const MODULES = { pacientes: 'Pacientes', citas_manuales: 'Agregar citas por teléfono o en persona', sitio: 'Página propia con código QR',
@@ -358,7 +358,7 @@ function renderTop() {
   const items = [];
   if (S.profile) items.push({ text: 'Mi perfil', icon: 'user', action: () => { location.hash = '#perfil'; } },
     { text: 'Ver mi perfil público', icon: 'eye', href: 'perfil.html?p=' + encodeURIComponent(S.profile.slug), target: '_blank' },
-    ...(hasMod('opiniones') ? [{ text: 'Mis opiniones', icon: 'star', action: () => { location.hash = '#opiniones'; } }] : []),
+    ...(hasMod('opiniones') ? [{ text: 'Mis recomendaciones', icon: 'star', action: () => { location.hash = '#opiniones'; } }] : []),
     { text: 'Mi plan', icon: 'form', action: planModal }, { text: 'Alertas y sonido', icon: 'clock', action: alertsModal });
   items.push({ text: 'Cambiar contraseña', icon: 'lock', action: async () => {
     const { error } = await sb.auth.resetPasswordForEmail(S.user.email, { redirectTo: pageUrl('panel.html') });
@@ -544,7 +544,7 @@ const HELP = {
   citas: ['Las solicitudes de tus pacientes. Cuando suben su comprobante, revísalo y toca Aprobar para confirmar la cita, o Rechazar para liberar el horario.'],
   pacientes: ['Tu lista de pacientes. Cada uno tiene su ficha con datos de contacto, encuestas y citas. Quien agenda contigo se agrega solo.'],
   conferencias: ['Crea conferencias, talleres y grupos de apoyo, presenciales o en línea, con o sin costo. Invita a tus pacientes por WhatsApp y mira quién confirmó.'],
-  opiniones: ['Lo que opinan tus pacientes después de una cita confirmada. No puedes borrarlas, pero sí responder públicamente con respeto.', 'Recomendaciones: cualquier persona con tu link puede recomendarte. Te avisamos y tú decides cuáles se ven: publicar, ocultar, volver a mostrar o eliminar.'],
+  opiniones: ['Recomendaciones: cualquier persona con tu link puede recomendarte y se publican al momento en tu perfil. Puedes ocultarlas o eliminarlas cuando quieras.'],
   horario: ['Los días y horas en que atiendes en cada consultorio, cuánto dura la sesión, con cuánta anticipación te pueden agendar y tus días de descanso.'],
   ubicaciones: ['Tus consultorios y la consulta en línea. Márcalos en el mapa para que te encuentren por alcaldía o municipio y para el botón "Cómo llegar".'],
   perfil: ['Tu foto, especialidad, título, precio, servicios, formación, datos de pago y política de cancelación. Arriba está el enlace de tu página propia y su código QR.'],
@@ -1679,22 +1679,7 @@ async function saveRecAuto(cb) {
   cb.disabled = false; if (error) { cb.checked = !cb.checked; return toast('No se pudo guardar.'); }
   S.psettings = data; toast(cb.checked ? 'Las nuevas recomendaciones se publicarán solas' : 'Revisarás cada recomendación antes de publicarla');
 }
-V.opiniones = () => {
-  const R = S.reviews.filter(r => !r.hidden), n = R.length, avg = n ? (R.reduce((t, r) => t + r.rating, 0) / n).toFixed(1) : '—';
-  const stars = r => `<span style="color:#f5a623;letter-spacing:1px">${'★'.repeat(r)}<span style="color:var(--line)">${'★'.repeat(5 - r)}</span></span>`;
-  return `<div class="title-row"><h1>Opiniones</h1><a class="btn neu sm" href="perfil.html?p=${encodeURIComponent(S.profile.slug)}#reviews" target="_blank" rel="noopener">${ic('eye', 15)} Ver en mi perfil</a></div>
-  <div class="stats" style="margin-bottom:16px"><div class="card stat"><b>${avg}</b><small>Calificación promedio</small></div><div class="card stat"><b>${n}</b><small>Opiniones publicadas</small></div>
-    <div class="card stat"><b>${R.filter(r => !r.reply).length}</b><small>Sin responder</small></div></div>
-  <div class="note-priv" style="margin-bottom:16px">${ic('shield', 16)} Solo opinan pacientes con una cita confirmada, una vez por cita, y se publican todas las calificaciones. No puedes borrarlas, pero sí responder públicamente. Al día siguiente de cada cita le pedimos su opinión al paciente por correo.</div>
-  ${S.reviews.length ? `<div class="stack">${S.reviews.map(r => `<article class="card">
-      <div class="who" style="justify-content:space-between;flex-wrap:wrap"><div><b>${stars(r.rating)} &nbsp;${esc(r.author)}</b><small>${r.appointments ? `Cita del ${fmtDay(r.appointments.starts_at, S.profile.timezone)} · ${r.appointments.mode === 'en_linea' ? 'En línea' : 'Presencial'}` : ''}</small></div>
-        <div class="chips">${r.showed_up ? '' : '<span class="pill p-bad">Reportó que no te presentaste</span>'}${r.hidden ? '<span class="pill p-mute">Oculta por el administrador</span>' : ''}</div></div>
-      ${r.comment ? `<p class="pre" style="margin:12px 0 0">${esc(r.comment)}</p>` : '<p class="muted small" style="margin:12px 0 0">Sin comentario.</p>'}
-      <label class="field" style="margin-top:12px"><span>${r.reply ? 'Tu respuesta pública' : 'Responder públicamente'}</span><textarea id="rp-${r.id}" maxlength="1000" placeholder="Agradece o aclara con respeto. Nunca compartas datos clínicos.">${esc(r.reply || '')}</textarea></label>
-      <div class="acts" style="margin-top:8px"><button class="btn pri sm" data-a="replyRv" data-id="${r.id}">${r.reply ? 'Actualizar respuesta' : 'Publicar respuesta'}</button></div></article>`).join('')}</div>`
-    : '<div class="empty">Aún no tienes opiniones. Cuando un paciente con cita confirmada opine, aparecerá aquí.</div>'}
-  ${recsHtml()}`;
-};
+V.opiniones = () => `${recsHtml().replace('style="margin-top:32px" id="recs"', 'id="recs"').replace(/<h2 style="margin:0">/, '<h1 style="margin:0">').replace('</h2></div>', '</h1></div>')}`;
 const REC_REL = { paciente: 'Paciente', familiar: 'Familiar de paciente', colega: 'Colega', otro: 'Otra persona' };
 const REC_ST = { pending: ['Por revisar', 'p-warn'], published: ['Publicada', 'p-ok'], hidden: ['Oculta', 'p-mute'] };
 const recUrl = () => pageUrl('perfil.html?p=' + encodeURIComponent(S.profile.slug)) + '#recomendar';

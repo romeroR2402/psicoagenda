@@ -321,7 +321,7 @@ async function load() {
   if (qp.get('c')) { Z.c = qp.get('c'); Z.d = qp.get('d') || ''; }
   ddLabel();
   show();
-  if (all.length) sb.rpc('public_ratings', { p_ids: all.map(p => p.id) }).then(({ data }) => { (data || []).forEach(r => rates[r.psychologist_id] = { avg: r.avg, n: r.n }); if (data && data.length) show(); });
+  if (false && all.length) sb.rpc('public_ratings', { p_ids: all.map(p => p.id) }).then(({ data }) => { (data || []).forEach(r => rates[r.psychologist_id] = { avg: r.avg, n: r.n }); if (data && data.length) show(); });
   if (all.length) {
     const r = await sb.rpc('search_availability', { p_ids: all.map(p => p.id), p_from: PA.todayKey(), p_days: WINDOW });
     (r.data || []).forEach(({ psychologist_id: id, starts_at: s, location_id: loc }) => {

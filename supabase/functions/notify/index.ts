@@ -99,7 +99,7 @@ async function handle(event: string, appointmentId: string) {
     toPatient('Tu cita cambió de horario', layout(`Listo, ${first}. Tu cita cambió de horario`, 'Este es tu nuevo horario. Tu pago y tu comprobante se conservan.', rows, ['Ver mi cita', citaUrl]));
     toPsy(`${a.patient_name} reagendó su cita`, layout('Una cita cambió de horario', `${esc(a.patient_name)} movió su cita a un nuevo horario. Su pago se conserva.`, psyRows, ['Abrir mi panel', panelUrl]));
   } else if (event === 'review_request') {
-    toPatient(`¿Cómo te fue con ${p.full_name}?`, layout(`Hola ${first}, ¿cómo te fue?`, `Tu opinión ayuda a otras personas a elegir. Solo quienes tuvieron cita pueden opinar, y se publican todas las calificaciones.`, rows, ['Dejar mi opinión', citaUrl + '#opinar']));
+    toPatient(`¿Cómo te fue con ${p.full_name}?`, layout(`Hola ${first}, ¿cómo te fue?`, `Si te gustó su atención, déjale una recomendación en su perfil. Ayuda a otras personas a encontrarle.`, rows, ['Dejar mi recomendación', `${SITE}perfil.html?p=${p.slug}#recomendar`]));
   } else if (event === 'reminder') {
     toPatient('Recordatorio: tu cita es mañana', layout(`Hola ${first}, tu cita es mañana`, 'Te recordamos tu cita. Si no puedes asistir, cancélala para liberar el horario.', rows, ['Ver mi cita', citaUrl]));
   }
